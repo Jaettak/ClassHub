@@ -2536,12 +2536,12 @@ input[type='checkbox']:checked::after { content: none; }
   .cal-head-month .cal-date-controls > .ym select { font-size: .72rem; }
 }
 @media (pointer: coarse) {
-  /* Keep vertical swipes under app control so one gesture can cross a list boundary. */
+  /* The touch handler owns an entire vertical gesture when an inner list can scroll. */
   .view-home .home-cards, .side-scroll, .home-schedule-list, .wk-scroll,
   .day-layout .day-side, .modal-body, .timer-history, .timer-stack-cards,
   .ch-select-list, .ch-time-list, .subject-choice-list, .gr-expanded-chart,
   .gr-bars, .sch-list, .school-calendar-list, .subject-official-results,
-  .subject-visibility-list, .gr-select-options { touch-action: pan-x; }
+  .subject-visibility-list, .gr-select-options { touch-action: auto; }
   .tt-wrap > .tt-scroll { touch-action: none; }
 }
 
@@ -2566,4 +2566,25 @@ input[type='checkbox']:checked::after { content: none; }
   box-sizing: border-box; min-width: 0; width: 100%; padding: 7px 3px;
   font-size: clamp(.56rem, 3.4vw, .9rem); line-height: 1.2;
   white-space: normal; overflow-wrap: keep-all; text-align: center;
+}
+
+/* Let a phone swipe over the bookmark card continue scrolling the page. */
+@media (pointer: coarse) {
+  .view-home .side-scroll { touch-action: auto; }
+  .view-home .side-box.wide-pie .side-scroll { touch-action: auto; }
+}
+
+/* Keep the date centered while bringing both arrows slightly closer. */
+.view-home .side-date-controls,
+.view-home .side-box.bookmarks-stacked .side-date-controls { gap: 2px; }
+.view-home .side-date-controls { grid-template-columns: 28px 136px 28px; }
+.view-home .side-date-controls h3 { width: 136px; min-width: 136px; }
+@media (max-width: 640px) {
+  .view-home .side-date-controls { grid-template-columns: 23px 96px 23px; }
+  .view-home .side-date-controls h3 { width: 96px; min-width: 96px; }
+  .view-home .side-box.bookmarks-stacked .side-date-controls {
+    width: min(148px, calc(100% - 88px));
+    grid-template-columns: 23px minmax(0, 1fr) 23px;
+  }
+  .view-home .side-box.bookmarks-stacked .side-date-controls h3 { width: auto; min-width: 0; }
 }

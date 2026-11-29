@@ -634,7 +634,7 @@ const Calendar = (() => {
     if (ds === todayStr()) {
       const now = new Date(), a = angle(now.getHours() * 60 + now.getMinutes());
       const [x0, y0] = point(inner - 8, a), [x1, y1] = point(outer + 3, a);
-      svg.append(sv('line', { x1: f(x0), y1: f(y0), x2: f(x1), y2: f(y1), class: 'pie-now' }), sv('circle', { cx: f(x1), cy: f(y1), r: 6, class: 'pie-now-dot' }));
+      svg.append(sv('line', { x1: f(x0), y1: f(y0), x2: f(x1), y2: f(y1), class: 'pie-now' }), sv('circle', { cx: f(x0), cy: f(y0), r: 5, class: 'pie-now-dot' }));
       svg.append(sv('text', { x: C, y: Y - 20, class: 'pie-c1', 'text-anchor': 'middle' }, `${pad(now.getHours())}:${pad(now.getMinutes())}`));
     } else svg.append(sv('text', { x: C, y: Y - 20, class: 'pie-c1', 'text-anchor': 'middle' }, `${d.getMonth() + 1}월 ${d.getDate()}일`));
     const eventCount = evs.filter((x) => !x.e.schoolLesson).length;

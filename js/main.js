@@ -83,7 +83,7 @@ const Home = (() => {
     function drawSide() {
       const ds = dateStr(selectedDate), lessons = Settings.protectedTab('timetable') ? [] : Timetable.lessonsFor(selectedDate), dayEvents = Calendar.byDate(ds).filter((e) => !e.schoolLesson && !e.sourceBreak);
       todayBox.querySelector('h3').replaceChildren(
-        h('span', { class: 'date-long' }, `${ds === todayStr() ? '오늘 ' : ''}${selectedDate.getMonth() + 1}월 ${selectedDate.getDate()}일 (${WEEK[selectedDate.getDay()]})`),
+        h('span', { class: 'date-long' }, `${selectedDate.getMonth() + 1}월 ${selectedDate.getDate()}일 (${WEEK[selectedDate.getDay()]})`),
         h('span', { class: 'date-short' }, `${selectedDate.getMonth() + 1}/${selectedDate.getDate()} (${WEEK[selectedDate.getDay()]})`));
       if (sideMode === 'pie') return sideScroll.replaceChildren(
         h('div', { class: 'home-pie-view' },
@@ -163,7 +163,7 @@ const Home = (() => {
       // Compare the normal ribbon footprint with the fixed date controls.
       // The result does not depend on the active style, so resizing cannot oscillate.
       const phoneDateRow = matchMedia('(max-width: 640px)').matches;
-      const ordinaryControlsWidth = phoneDateRow ? 166 : 226;
+      const ordinaryControlsWidth = phoneDateRow ? 146 : 196;
       const ordinaryRibbonWidth = phoneDateRow ? 56 : 64;
       todayBox.classList.toggle('bookmarks-stacked',
         dateNav.clientWidth / 2 + ordinaryControlsWidth / 2 + 8 > dateNav.clientWidth - ordinaryRibbonWidth);

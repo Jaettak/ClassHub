@@ -6,7 +6,7 @@ const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const todayStr = () => dateStr(new Date());
 const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const PALETTE = ['#4f8cff', '#35c27a', '#ff9f2e', '#ff6f91', '#a276ff', '#18bfd1', '#f2c230', '#ff7a59'];
-const CLASSHUB_VERSION = 'v2.12.0';
+const CLASSHUB_VERSION = 'v2.13.0';
 
 function colorFor(text) {
   const name = String(text || '').trim();
@@ -408,17 +408,21 @@ const App = (() => {
       node.scrollTop = Math.max(0, Math.min(node.scrollHeight - node.clientHeight, before + remaining));
       remaining -= node.scrollTop - before;
     }
-    if (Math.abs(remaining) > .5 && !document.body.classList.contains('modal-open')) window.scrollBy(0, remaining);
+    if (Math.abs(remaining) > .5 && !document.body.classList.contains('modal-open')) {
+      const page = document.scrollingElement;
+      if (page) page.scrollTop += remaining;
+      else window.scrollBy(0, remaining);
+    }
   };
   document.addEventListener('wheel', (event) => {
     if (event.defaultPrevented || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX) ||
         !(event.target instanceof Element) || event.target.closest('.school-photo-scroll.zoomed')) return;
     const inner = scrollable(event.target);
-    if (!inner) return;
+    if (!inner || !event.cancelable) return;
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? inner.clientHeight : 1);
-    const available = delta > 0 ? inner.scrollHeight - inner.clientHeight - inner.scrollTop : inner.scrollTop;
-    if (available + .5 >= Math.abs(delta)) return;
-    if (event.cancelable) event.preventDefault();
+    // Use one scroll path from the first wheel step through the handoff.
+    // Switching from native scrolling to manual scrolling at the edge causes a visible hitch.
+    event.preventDefault();
     passRemainder(inner, delta);
   }, { passive: false });
   document.addEventListener('touchstart', (event) => {
