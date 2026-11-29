@@ -138,12 +138,14 @@ const Calendar = (() => {
     const addRow = (ds, row = {}) => {
       const period = h('input', { type: 'number', min: 1, max: 14, value: row.period || dateRows.get(ds).length + 1, 'aria-label': '교시' });
       const subject = h('input', { type: 'text', value: row.subject || '', placeholder: '과목', maxLength: 40, 'aria-label': '시험 과목' });
+      const subjectChoice = h('div', { class: 'exam-subject-choice' }, subject,
+        h('button', { class: 'btn ghost', type: 'button', 'aria-label': '시험 과목 선택', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; }) }, '선택'));
       const room = h('input', { type: 'text', value: row.room || '', placeholder: '교실', maxLength: 40, 'aria-label': '교실' });
       const slot = Store.get('timetable', {})?.periodTimes?.[Number(period.value) - 1] || {};
       const time = validExamTime(row.start || slot.start || ''), endTime = validExamTime(row.end || slot.end || '');
       const begin = h('input', { type: 'time', value: time, 'aria-label': '시작 시간' });
       const finish = h('input', { type: 'time', value: endTime, 'aria-label': '끝 시간' });
-      const line = h('div', { class: 'exam-subject-row' }, period, subject, room,
+      const line = h('div', { class: 'exam-subject-row' }, period, subjectChoice, room,
         h('label', { class: 'exam-time-field' }, h('span', null, '시작'), begin),
         h('label', { class: 'exam-time-field' }, h('span', null, '종료'), finish),
         h('button', { class: 'btn ghost', type: 'button', 'aria-label': '이 시험 과목 삭제', onclick: () => { line.remove(); dateRows.set(ds, dateRows.get(ds).filter((x) => x.line !== line)); } }, '×'));
@@ -613,12 +615,12 @@ const Calendar = (() => {
     const point = (radius, a) => [C + radius * Math.cos(a), Y + radius * Math.sin(a)];
     const f = (n) => n.toFixed(2);
     // 좌우의 빈 공간을 줄여 같은 카드에서도 그래프가 약 1.25배 크게 보이게 한다.
-    const svg = sv('svg', { viewBox: '42 0 336 220', class: 'home-semi-svg', role: 'img', 'aria-label': `${longDate(d)} 반원 일정표` });
+    const svg = sv('svg', { viewBox: '20 0 380 220', class: 'home-semi-svg', role: 'img', 'aria-label': `${longDate(d)} 반원 일정표` });
     const baseRadius = (outer + inner) / 2;
     svg.append(sv('path', { d: `M${C - baseRadius} ${Y} A${baseRadius} ${baseRadius} 0 0 1 ${C + baseRadius} ${Y}`, fill: 'none', stroke: '#e3e9f3', 'stroke-width': outer - inner }));
     for (let k = 0; k <= 24; k += 6) {
       const [x, y] = point(outer + 8, angle(k * 60));
-      svg.append(sv('text', { x: f(x), y: f(y), class: 'pie-hr', 'text-anchor': k === 0 ? 'start' : k === 24 ? 'end' : 'middle' }, `${k}시`));
+      svg.append(sv('text', { x: f(x), y: f(y), class: 'pie-hr', 'text-anchor': k === 0 ? 'end' : k === 24 ? 'start' : 'middle' }, `${k}시`));
     }
     const lanes = Math.min(4, Math.max(1, ...evs.map((x) => x.lane + 1)));
     const band = (outer - inner) / lanes;

@@ -6,7 +6,7 @@ const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const todayStr = () => dateStr(new Date());
 const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const PALETTE = ['#4f8cff', '#35c27a', '#ff9f2e', '#ff6f91', '#a276ff', '#18bfd1', '#f2c230', '#ff7a59'];
-const CLASSHUB_VERSION = 'v2.11.0';
+const CLASSHUB_VERSION = 'v2.12.0';
 
 function colorFor(text) {
   const name = String(text || '').trim();
@@ -424,23 +424,21 @@ const App = (() => {
   document.addEventListener('touchstart', (event) => {
     gesture = null;
     if (event.touches.length !== 1 || !(event.target instanceof Element) ||
-        event.target.closest('canvas, .school-photo-scroll.zoomed, .ch-color-square, .ch-color-hue')) return;
+        event.target.closest('canvas, .tt-scroll, .school-photo-scroll.zoomed, .ch-color-square, .ch-color-hue')) return;
     const inner = scrollable(event.target);
     if (!inner) return;
     gesture = { inner, x: event.touches[0].clientX, y: event.touches[0].clientY };
   }, { passive: true });
   document.addEventListener('touchmove', (event) => {
-    if (!gesture || event.touches.length !== 1 || !gesture.inner.isConnected ||
+    if (event.defaultPrevented || !gesture || event.touches.length !== 1 || !gesture.inner.isConnected ||
         event.target.closest?.('.set-preview-tile.dragging, .home-card.dragging')) return;
     const touch = event.touches[0];
     const dx = touch.clientX - gesture.x, dy = gesture.y - touch.clientY;
     gesture.x = touch.clientX; gesture.y = touch.clientY;
     if (Math.abs(dy) < 1 || Math.abs(dy) <= Math.abs(dx)) return;
-    const inner = gesture.inner, max = inner.scrollHeight - inner.clientHeight;
-    const available = dy > 0 ? max - inner.scrollTop : inner.scrollTop;
-    if (available + .5 >= Math.abs(dy) || !event.cancelable) return;
+    if (!event.cancelable) return;
     event.preventDefault();
-    passRemainder(inner, dy);
+    passRemainder(gesture.inner, dy);
   }, { passive: false });
   document.addEventListener('touchend', (event) => { if (!event.touches.length) gesture = null; }, { passive: true });
   document.addEventListener('touchcancel', () => { gesture = null; }, { passive: true });

@@ -255,6 +255,51 @@ const Timetable = (() => {
   function render(root) {
     const wrap = h('div', { class: 'tt-wrap' });
     let editing = false;
+    let tableScale = 1;
+    function enableTouchZoom(scroller) {
+      const table = scroller.querySelector('table');
+      table.style.zoom = tableScale;
+      if (!matchMedia('(pointer: coarse)').matches) return;
+      let pan = null, pinch = null;
+      const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      scroller.addEventListener('touchstart', (event) => {
+        if (event.touches.length === 2) {
+          const [a, b] = event.touches;
+          const rect = scroller.getBoundingClientRect();
+          pinch = { distance: distance(a, b), scale: tableScale,
+            x: (a.clientX + b.clientX) / 2 - rect.left,
+            contentX: scroller.scrollLeft + (a.clientX + b.clientX) / 2 - rect.left };
+          pan = null;
+        } else if (event.touches.length === 1) {
+          pan = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+          pinch = null;
+        }
+      }, { passive: true });
+      scroller.addEventListener('touchmove', (event) => {
+        if (!event.cancelable) return;
+        if (event.touches.length === 2 && pinch) {
+          event.preventDefault();
+          const [a, b] = event.touches;
+          const next = Math.max(.65, Math.min(1.8, pinch.scale * distance(a, b) / Math.max(1, pinch.distance)));
+          tableScale = next;
+          table.style.zoom = next;
+          scroller.scrollLeft = pinch.contentX * next / pinch.scale - pinch.x;
+        } else if (event.touches.length === 1 && pan) {
+          const touch = event.touches[0];
+          const dx = pan.x - touch.clientX, dy = pan.y - touch.clientY;
+          pan = { x: touch.clientX, y: touch.clientY };
+          if (Math.abs(dx) + Math.abs(dy) < 1) return;
+          event.preventDefault();
+          scroller.scrollLeft += dx;
+          window.scrollBy(0, dy);
+        }
+      }, { passive: false });
+      scroller.addEventListener('touchend', (event) => {
+        pinch = null;
+        pan = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+      }, { passive: true });
+      scroller.addEventListener('touchcancel', () => { pan = pinch = null; }, { passive: true });
+    }
     const editButton = h('button', { class: 'btn ghost', type: 'button', 'aria-pressed': 'false', onclick: () => {
       editing = !editing;
       editButton.textContent = editing ? '수정 완료' : '수정';
@@ -387,6 +432,7 @@ const Timetable = (() => {
         h('div', { class: 'tt-scroll' }, h('table', { class: 'tt' }, h('thead', null, head), h('tbody', null, rows))),
         !friend && Store.get('timetableTerms', []).length ? h('div', { class: 'tt-term-list' },
           h('b', null, '적용한 기간'), Store.get('timetableTerms', []).map((term) => h('button', { class: 'btn ghost', type: 'button', onclick: () => showTerm(term) }, `${term.name} · ${term.start} ~ ${term.end}`))) : null].filter(Boolean));
+      enableTouchZoom(wrap.querySelector('.tt-scroll'));
 
       function addPeriod() {
         if (t.periods >= 14) return App.toast('교시는 최대 14개까지예요.');

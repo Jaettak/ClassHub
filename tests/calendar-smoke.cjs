@@ -55,4 +55,11 @@ state.events.push({ id: 'christmas-class', date: '2026-12-25', start: '09:00', e
 state.events.push({ id: 'christmas-plan', date: '2026-12-25', start: '12:00', end: '13:00', title: '개인 일정' });
 assert.equal(vm.runInContext('Holidays.forDate("2026-12-25")', context), '성탄절');
 assert.equal(Calendar.byDate('2026-12-25').map((e) => e.id).join(','), 'christmas-plan');
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'activities.js'), 'utf8'), context);
+const Activities = vm.runInContext('Activities', context);
+state.activities = [
+  { id: 'imported', recordType: 'activity', sourceSchoolImport: true, reportStatus: 'provided', cvDone: false },
+  { id: 'unchecked', recordType: 'activity', sourceSchoolImport: true, reportStatus: 'provided', cvDone: false, cvDoneEdited: true },
+];
+assert.equal(Activities.stats().todo, 1);
 process.stdout.write('calendar-smoke: ok\n');

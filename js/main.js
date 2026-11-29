@@ -56,9 +56,11 @@ const Home = (() => {
       h('div', { class: 'side-date-nav' },
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { selectedDate = new Date(); followToday = true; drawSide(); } }, '오늘'),
         h('div', { class: 'side-date-controls' },
-          h('button', { class: 'btn ghost', type: 'button', 'aria-label': '이전 날짜', onclick: () => changeDate(-1) }, '◀'),
+          h('button', { class: 'btn ghost', type: 'button', 'aria-label': '이전 날짜', onclick: () => changeDate(-1) },
+            sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, sv('path', { d: 'M14.5 5 7.5 12l7 7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))),
           h('h3', null),
-          h('button', { class: 'btn ghost', type: 'button', 'aria-label': '다음 날짜', onclick: () => changeDate(1) }, '▶'))),
+          h('button', { class: 'btn ghost', type: 'button', 'aria-label': '다음 날짜', onclick: () => changeDate(1) },
+            sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, sv('path', { d: 'm9.5 5 7 7-7 7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))))),
       h('div', { class: 'side-bookmarks' },
         h('button', { type: 'button', class: 'bm r', title: '오늘 일정 목록', 'aria-label': '오늘 일정 목록으로 보기', onclick: () => selectSide('list') }),
         h('button', { type: 'button', class: 'bm b', title: '오늘 일정 원 그래프', 'aria-label': '오늘 일정 원 그래프로 보기', onclick: () => selectSide('pie') })),
@@ -90,7 +92,7 @@ const Home = (() => {
             : h('div', { class: 'home-pie-full' }, Calendar.homePie(selectedDate))),
         h('div', { class: 'home-pie-actions' },
           Settings.protectedTab('notes') ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => openDayNotes(ds) }, '메모 보기'),
-          h('button', { class: 'btn ghost', type: 'button', onclick: () => App.modal({ title: `${ds} 전체 일정`, body: h('div', { class: 'home-pie-large' }, Calendar.homePie(selectedDate)), wide: true }) }, '전체 보기')));
+          h('button', { class: 'btn ghost', type: 'button', onclick: () => App.modal({ title: `${ds} 전체 일정`, body: h('div', { class: 'home-pie-large' }, Calendar.homePie(selectedDate)), wide: true }) }, '크게 보기')));
       sideScroll.replaceChildren(...[
         Settings.protectedTab('timetable') ? null : lessons.length ? h('div', { class: 'chips side-lessons' }, lessons.map((l) => h('button', { class: 'chip', type: 'button', style: { '--c': l.color || colorFor(l.subject) }, title: l.teacher, onclick: () => Calendar.showEvent(l, drawSide) }, `${l.period} ${l.displayTitle}`)))
           : h('p', { class: 'muted' }, '입력된 수업이 없어요.'),
@@ -169,6 +171,16 @@ const Home = (() => {
       const bookmarkRect = todayBox.getBoundingClientRect();
       const sideBySide = frameRect.right < bookmarkRect.left;
       if (todayBox.isConnected && sideBySide) {
+        const cardStyle = getComputedStyle(cards);
+        const columns = Math.max(1, cardStyle.gridTemplateColumns.split(' ').filter(Boolean).length);
+        const rows = Math.ceil(sortedCards.length / columns);
+        const rowGap = parseFloat(cardStyle.rowGap) || 0;
+        const availableHeight = (cardFrame.closest('.home')?.clientHeight || innerHeight) - 56;
+        const sparse = rows * 96 + Math.max(0, rows - 1) * rowGap + 28 < availableHeight;
+        if (sparse) {
+          todayBox.style.maxHeight = '';
+          cardFrame.style.height = `${Math.max(200, todayBox.getBoundingClientRect().bottom - frameRect.top)}px`;
+        } else {
         // At low browser zoom the viewport is very tall in CSS pixels. End both
         // panels near the last tab instead of stretching empty space to 100vh.
         const lastCard = cards.lastElementChild;
@@ -178,12 +190,18 @@ const Home = (() => {
         const bookmarkOffset = bookmarkRect.top - frameRect.top;
         todayBox.style.maxHeight = `${Math.max(300, cardsBottom - bookmarkOffset)}px`;
         cardFrame.style.height = `${Math.max(200, todayBox.getBoundingClientRect().bottom - frameRect.top)}px`;
+        }
       } else if (todayBox.isConnected && matchMedia('(max-width: 260px)').matches) {
         todayBox.style.maxHeight = '';
         cardFrame.style.height = '';
       } else if (todayBox.isConnected && matchMedia('(max-width: 640px)').matches) {
         todayBox.style.maxHeight = '';
-        cardFrame.style.height = `${Math.max(360, todayBox.parentElement.getBoundingClientRect().height)}px`;
+        const gap = parseFloat(getComputedStyle(cards).rowGap) || 10;
+        const rowHeight = Math.min(180, Math.max(110, cards.clientWidth * .48));
+        const count = sortedCards.length;
+        const filledHeight = count * rowHeight + Math.max(0, count - 1) * gap + 20;
+        const availableHeight = Math.max(360, todayBox.parentElement.getBoundingClientRect().height);
+        cardFrame.style.height = `${Math.min(availableHeight, Math.max(200, filledHeight))}px`;
       } else {
         todayBox.style.maxHeight = '';
         cardFrame.style.height = '';

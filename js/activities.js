@@ -51,6 +51,8 @@ const Activities = (() => {
   };
   const typeLabel = (a) => a.sourceSchoolImport && a.type === 'perf' && !/수행평가|수행 평가/.test([a.title, a.desc, a.sourceDetails?.type, a.sourceDetails?.assessmentName].join(' '))
     ? '종류 미확인' : (TYPES[a.type] || TYPES.etc).label;
+  const isRecorded = (a) => a.cvDoneEdited === true ? !!a.cvDone
+    : !!a.cvDone || !!(a.sourceSchoolImport && a.reportStatus !== 'notProvided');
 
   function semLabel(a) {
     const parts = [];
@@ -73,7 +75,7 @@ const Activities = (() => {
     const sem = h('select', null, h('option', { value: '' }, '선택 안 함'), [1, 2].map((s) => h('option', { value: s, selected: String(s) === String(act.semester) }, `${s}학기`)));
     const desc = h('textarea', { rows: 4, placeholder: '무엇을 했는지, 맡은 역할, 배운 점 등', value: act.desc || '' });
     const cv = h('textarea', { rows: 4, placeholder: '생기부에 이미 쓴 문장을 붙여 넣어 두면 나중에 같은 내용을 또 쓰지 않을 수 있어요.', value: act.cv || '' });
-    const cvDone = h('input', { type: 'checkbox', checked: !!act.cvDone });
+    const cvDone = h('input', { type: 'checkbox', checked: isRecorded(act) });
     const memo = h('textarea', { rows: 3, placeholder: '다음에 더 깊게 해 보고 싶은 점, 이어갈 아이디어 등', value: act.memo || '' });
     const subject = App.subjectField('관련 과목 추가', '', { empty: '과목 선택' });
     const subjects = [...new Set(subjectsOf(act))];
@@ -86,7 +88,7 @@ const Activities = (() => {
       const sim = title.value.trim().length >= 2 ? similarTo(title.value, act.id) : [];
       warn.hidden = !sim.length;
       warn.replaceChildren(...(sim.length ? [h('b', null, '비슷한 활동이 이미 있어요'),
-        ...sim.slice(0, 4).map((s) => h('div', null, `${s.date || '날짜 없음'} · ${s.title}${s.cvDone ? ' (생기부 기록함)' : ''}`))] : []));
+        ...sim.slice(0, 4).map((s) => h('div', null, `${s.date || '날짜 없음'} · ${s.title}${isRecorded(s) ? ' (생기부 기록함)' : ''}`))] : []));
     };
     title.addEventListener('input', checkSimilar);
     checkSimilar();
@@ -126,7 +128,7 @@ const Activities = (() => {
       const rec = { ...act,
         id: act.id || uid(), title: t, type: type.value, date: noDate.checked ? '' : date.value,
         grade: grade.value, semester: sem.value, subjects: [...new Set([...subjects, subject.value()].filter(Boolean))], subject: subjects[0] || subject.value(), desc: desc.value.trim(), cv: cv.value.trim(),
-        cvDone: cvDone.checked, memo: memo.value.trim(), created: act.created || Date.now(),
+        cvDone: cvDone.checked, cvDoneEdited: true, memo: memo.value.trim(), created: act.created || Date.now(),
       };
       const list = load().filter((x) => x.id !== rec.id);
       list.push(rec);
@@ -141,7 +143,7 @@ const Activities = (() => {
     const f = filters;
     const q = f.q.trim().toLowerCase();
     let list = load().filter((a) => viewFor(a) === f.view && (f.view !== 'activities' || !f.type || a.type === f.type) && (f.view !== 'activities' || !f.sem || String(a.semester) === f.sem)
-      && (f.view !== 'activities' || !f.grade || String(a.grade) === f.grade) && (f.view !== 'activities' || !f.cv || (f.cv === 'done') === (!!a.cvDone || !!a.sourceSchoolImport))
+      && (f.view !== 'activities' || !f.grade || String(a.grade) === f.grade) && (f.view !== 'activities' || !f.cv || (f.cv === 'done') === isRecorded(a))
       && (f.view !== 'activities' || !q || [a.title, ...subjectsOf(a), a.desc, a.cv, a.memo].some((s) => String(s || '').toLowerCase().includes(q))));
     const dir = f.order === 'asc' ? 1 : -1;
     list = list.sort((a, b) => {
@@ -152,7 +154,7 @@ const Activities = (() => {
   }
 
   function card(a, after, context) {
-    const recorded = a.cvDone || a.sourceSchoolImport && a.reportStatus !== 'notProvided';
+    const recorded = isRecorded(a);
     return h('button', { type: 'button', class: 'act-card', style: { '--c': borderColor(a, context) }, onclick: () => {
       const dialog = App.modal({ title: a.title, wide: true, body: [
         h('p', null, `${typeLabel(a)} · ${a.date || '날짜 없음'} · ${semLabel(a)}`),
@@ -202,7 +204,7 @@ const Activities = (() => {
       addButton.hidden = !active; filterBox.hidden = !active; groupActions.hidden = !active || filters.group === 'none';
       stat.replaceChildren(...[
         h('span', { class: 'pill' }, `${{ activities: '활동', attendance: '출결', awards: '수상', source: '생기부 원문·기타' }[filters.view]} ${list.length}개`),
-        active ? h('span', { class: 'pill warn-pill' }, `생기부 미기재 ${all.filter((a) => viewFor(a) === 'activities' && !a.cvDone && !a.sourceSchoolImport).length}개`) : null,
+        active ? h('span', { class: 'pill warn-pill' }, `생기부 미기재 ${all.filter((a) => viewFor(a) === 'activities' && !isRecorded(a)).length}개`) : null,
         ...(active ? Object.entries(TYPES).map(([k, v]) => {
           const n = all.filter((a) => viewFor(a) === 'activities' && a.type === k).length;
           return n ? h('span', { class: 'pill', style: { '--c': v.color } }, `${v.label} ${n}`) : '';
@@ -331,7 +333,7 @@ const Activities = (() => {
     root.append(SchoolData.tools('activities'));
   }
 
-  const stats = () => { const all = load().filter((a) => viewFor(a) === 'activities'); return { total: all.length, todo: all.filter((a) => !a.cvDone && !a.sourceSchoolImport).length }; };
+  const stats = () => { const all = load().filter((a) => viewFor(a) === 'activities'); return { total: all.length, todo: all.filter((a) => !isRecorded(a)).length }; };
   return { render, stats, borderColor };
 })();
 
