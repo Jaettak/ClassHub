@@ -12,7 +12,7 @@ const Subjects = (() => {
   const timetableNames = () => new Set((Store.get('timetable', {})?.cells || [])
     .flatMap((day) => day || []).map((cell) => cell?.subject).filter(Boolean));
   const allNames = () => [...new Set([...Curriculum2022.list.map((row) => row.name), ...catalog(), ...names(), ...Store.get('hiddenSubjects', [])])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'ko'));
-  function choose(current, onPick) {
+  function choose(current, onPick, options = {}) {
     const timetable = timetableNames();
     const list = h('div', { class: 'subject-choice-groups' });
     const search = h('input', { type: 'search', placeholder: '과목 검색', 'aria-label': '선택할 과목 검색' });
@@ -22,7 +22,8 @@ const Subjects = (() => {
     const visible = names();
     const draw = () => {
       const filtered = visible.filter((name) => name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()));
-      list.replaceChildren(group('시간표 과목', filtered.filter((name) => timetable.has(name))), group('표시한 과목', filtered));
+      list.replaceChildren(...(options.includeSelfStudy && '자습'.includes(search.value.trim()) ? [group('자습', ['자습'])] : []),
+        group('시간표 과목', filtered.filter((name) => timetable.has(name))), group('표시한 과목', filtered));
     };
     search.addEventListener('input', draw);
     draw();

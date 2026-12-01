@@ -1,9 +1,9 @@
 // 로고와 같은 둥글고 납작한 스타일의 아이콘 (직접 그린 SVG)
 const ICONS = {
   study: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="8" width="46" height="49" rx="11" fill="#6555ca"/><path d="M19 8v49" stroke="#4432a5" stroke-width="6"/><path d="M28 20h18M28 30h14M28 40h18" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="m41 50 10-16 6 4-10 16-7 3z" fill="#ffd675"/></svg>',
-  whiteboard: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="5" y="8" width="54" height="43" rx="10" fill="#aab6c9"/><rect x="11" y="14" width="42" height="31" rx="5" fill="#fff"/><path d="M17 36 29 23l9 8 8-7" fill="none" stroke="#8391a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 52h16M32 51v7" stroke="#78879e" stroke-width="4" stroke-linecap="round"/></svg>',
+  whiteboard: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="5" y="8" width="54" height="43" rx="10" fill="#b6c1cd"/><rect x="11" y="14" width="42" height="31" rx="5" fill="#fff"/><path d="M17 36 29 23l9 8 8-7" fill="none" stroke="#92a0ae" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 52h16M32 51v7" stroke="#8593a3" stroke-width="4" stroke-linecap="round"/></svg>',
   school: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M23 5h18v17h16v37H7V22h16Z" fill="#3e91d1"/><path d="M23 5h18v17H23Z" fill="#2873b4"/><path d="M7 22h50" stroke="#1d679f" stroke-width="4"/><circle cx="32" cy="14" r="6" fill="#fff"/><path d="M32 10v4l3 2" fill="none" stroke="#246399" stroke-width="1.7" stroke-linecap="round"/><path d="M26 59V43a6 6 0 0 1 12 0v16" fill="#fff"/><g fill="#dff5ff"><rect x="12" y="29" width="8" height="9" rx="1"/><rect x="44" y="29" width="8" height="9" rx="1"/><rect x="12" y="44" width="8" height="9" rx="1"/><rect x="44" y="44" width="8" height="9" rx="1"/></g></svg>',
-  schoolmap: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 14q0-5 5-6l14-4 17 6 13-4q5-1 5 5v39q0 4-5 6l-14 4-17-6-13 4q-5 1-5-5Z" fill="#c99664"/><path d="M23 5v48M41 10v49" fill="none" stroke="#f3dfc2" stroke-width="4"/><path d="M39 32a8 8 0 1 1 16 0c0 6-8 14-8 14s-8-8-8-14Z" fill="#d94745"/><circle cx="47" cy="32" r="2.7" fill="#fff"/></svg>',
+  schoolmap: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 14q0-5 5-6l14-4 17 6 13-4q5-1 5 5v39q0 4-5 6l-14 4-17-6-13 4q-5 1-5-5Z" fill="#dcb381"/><path d="M23 5v48M41 10v49" fill="none" stroke="#f6e3c8" stroke-width="4"/><path d="M39 32a8 8 0 1 1 16 0c0 6-8 14-8 14s-8-8-8-14Z" fill="#d94745"/><circle cx="47" cy="32" r="2.7" fill="#fff"/></svg>',
   subjects: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="7" width="46" height="50" rx="11" fill="#b376c6"/><rect x="16" y="16" width="32" height="9" rx="4" fill="#fff"/><rect x="16" y="29" width="32" height="9" rx="4" fill="#f9d4ff"/><rect x="16" y="42" width="23" height="9" rx="4" fill="#fff"/><circle cx="48" cy="47" r="6" fill="#ffd778"/></svg>',
   wrong: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="5" width="46" height="54" rx="12" fill="#2f6bff"/><path d="M23 5H21A12 12 0 0 0 9 17V47A12 12 0 0 0 21 59H23Z" fill="#1d4fd8"/><rect x="21" y="11" width="29" height="42" rx="8" fill="#fff"/><circle cx="35.5" cy="25" r="6.5" fill="none" stroke="#2eb86a" stroke-width="4.5"/><path d="M29.5 36.5 41.5 48.5M41.5 36.5 29.5 48.5" stroke="#ff7a1a" stroke-width="4.5" stroke-linecap="round"/></svg>',
   timetable: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="9" width="52" height="46" rx="12" fill="#2eb86a"/><path d="M6 21A12 12 0 0 1 18 9H46A12 12 0 0 1 58 21V24H6Z" fill="#1c9a54"/><rect x="12" y="29" width="11" height="10" rx="3.5" fill="#fff"/><rect x="26.5" y="29" width="11" height="10" rx="3.5" fill="#ffd36b"/><rect x="41" y="29" width="11" height="10" rx="3.5" fill="#fff"/><rect x="12" y="42" width="11" height="8" rx="3.5" fill="#fff"/><rect x="26.5" y="42" width="11" height="8" rx="3.5" fill="#fff"/><rect x="41" y="42" width="11" height="8" rx="3.5" fill="#9fd3ff"/></svg>',
@@ -38,23 +38,111 @@ const DrawTools = (() => {
     rect: '<rect x="5" y="7" width="22" height="18" rx="2"/>',
     triangle: '<path d="M16 5 29 26H3Z"/>',
     ellipse: '<ellipse cx="16" cy="16" rx="12" ry="9"/>',
+    star: '<path d="m16 3 4 9 10 1-7.5 6.5 2.5 10-9-5.5-9 5.5 2.5-10L2 13l10-1Z"/>',
     text: '<path d="M5 7h22M16 7v19M11 26h10"/>',
     eraser: '<path d="m4 20 13-15 11 10-11 13H9l-5-8Z"/><path d="m11 12 11 11"/>',
     fill: '<path d="m6 13 10-10 12 12-10 10Z"/><path d="M20 25h9M5 27h12"/>',
     eyedropper: '<path d="m8 21 13-13 4 4-13 13H8Z"/><path d="m19 6 3-3 7 7-3 3"/>'
   };
-  const labels = { select: '선택', pen: '펜', marker: '마커', line: '직선', rect: '사각형', triangle: '삼각형', ellipse: '타원', text: '글자', eraser: '지우개', fill: '채우기', eyedropper: '스포이드' };
+  const labels = { select: '선택', pen: '펜', marker: '마커', line: '직선', rect: '사각형', triangle: '삼각형', ellipse: '타원', star: '별', text: '글자', eraser: '지우개', fill: '채우기', eyedropper: '스포이드' };
   function button(key, onclick) {
     const glyph = h('span', { class: 'draw-tool-icon', 'aria-hidden': 'true' });
     glyph.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</svg>`;
     return h('button', { type: 'button', class: 'btn tool draw-tool', 'aria-label': labels[key], title: labels[key], onclick }, glyph, h('span', null, labels[key]));
   }
+  function openSettings(title, nodes, saveRequired = false) {
+    const places = nodes.map((node) => ({ node, parent: node.parentNode, next: node.nextSibling }));
+    const inputs = nodes.flatMap((node) => [node, ...node.querySelectorAll('input, select')].filter((item) => item.matches?.('input, select')));
+    const initial = inputs.map((input) => ({ input, value: input.value, checked: input.checked }));
+    let saved = false;
+    const dialog = App.modal({ title, body: h('div', { class: 'draw-settings-dialog' }, nodes),
+      footer: saveRequired ? [h('button', { class: 'btn ghost', type: 'button', onclick: () => dialog.close() }, '취소'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { saved = true; dialog.close(); } }, '저장')] : null,
+      onClose: () => {
+      if (saveRequired && !saved) initial.forEach(({ input, value, checked }) => {
+        input.value = value; if (input.type === 'checkbox') input.checked = checked;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      places.forEach(({ node, parent, next }) => { if (parent) parent.insertBefore(node, next?.parentNode === parent ? next : null); });
+    } });
+  }
+  function actionIcon(name) {
+    const paths = {
+      trash: '<path d="M5 8h14M9 8V5h6v3M7 8l1 12h8l1-12M10 12v5M14 12v5"/>',
+      folder: '<path d="M3 7h7l2 2h9v10H3zM12 11v6m-3-3 3 3 3-3"/>',
+      save: '<path d="M4 4h14l3 3v13H4zM8 4v6h9V4M8 20v-7h9v7M14 5v4"/>',
+      brush: '<path d="m4 19 11-11 3 3L7 22H4zM14 9l3-3 3 3-3 3M4 15h6"/>',
+      canvas: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v4M3 10h4M16 20v-4m5-2h-4"/>',
+      guides: '<path d="M3 17 17 3l4 4L7 21zM9 15l2 2m1-5 2 2m1-5 2 2M3 4v6m-2-3h4"/>',
+      reset: '<path d="M20 10a8 8 0 1 0 1 5M20 4v6h-6"/>'
+    };
+    const glyph = sv('svg', { viewBox: '0 0 24 24', class: 'draw-action-icon', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    glyph.innerHTML = paths[name] || '';
+    return glyph;
+  }
+  function penPreview(colorInput, sizeInput, eraserInput, opacityInput, isEraser = () => false) {
+    const label = h('b', null, '미리보기');
+    const canvas = h('canvas', { width: 520, height: 90, 'aria-label': '펜 굵기와 불투명도 미리보기' });
+    const draw = () => {
+      const ctx = canvas.getContext('2d'), eraser = isEraser();
+      const activeSize = eraser ? eraserInput : sizeInput;
+      ctx.fillStyle = eraser ? '#b8c4d7' : '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.beginPath(); ctx.moveTo(36, 45); ctx.lineTo(484, 45);
+      ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3, Math.min(52, Number(activeSize.value) / Number(activeSize.max || 100) * 52));
+      ctx.strokeStyle = eraser ? '#fff' : colorInput.value;
+      ctx.globalAlpha = eraser ? 1 : Number(opacityInput.value) / 100; ctx.stroke(); ctx.globalAlpha = 1;
+    };
+    [colorInput, sizeInput, eraserInput, opacityInput].forEach((input) => input.addEventListener('input', draw));
+    draw();
+    return { el: h('div', { class: 'draw-pen-preview' }, label, canvas), draw };
+  }
+  function penIcon(color) {
+    const glyph = sv('svg', { viewBox: '0 0 24 24', class: 'draw-action-icon draw-pen-icon', 'aria-hidden': 'true' },
+      sv('path', { d: 'm5 16 11-11 3 3L8 19l-4 1z', fill: 'none', stroke: '#23365e', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }),
+      sv('path', { d: 'M4 22h16', fill: 'none', stroke: color, 'stroke-width': 2.8, 'stroke-linecap': 'round', 'data-pen-line': '' }));
+    return glyph;
+  }
+  function canvasSettings(width, height, background, apply) {
+    const copy = (source) => h('input', { type: source.type, min: source.min, max: source.max, step: source.step, value: source.value });
+    const nextWidth = copy(width), nextHeight = copy(height);
+    // Color inputs are enhanced to text controls by h(); cloning their current type loses the picker.
+    const nextBackground = h('input', { type: 'color', value: background.value, 'aria-label': '보드 색 선택' });
+    const dialog = App.modal({ title: '캔버스 설정', body: h('div', { class: 'draw-canvas-settings' },
+      App.field('너비', nextWidth), App.field('높이', nextHeight),
+      h('label', { class: 'field draw-board-color-field' }, h('span', { class: 'field-label' }, '보드 색'), nextBackground)),
+      footer: [h('button', { class: 'btn primary', type: 'button', onclick: () => {
+        width.value = nextWidth.value; height.value = nextHeight.value; background.value = nextBackground.value;
+        background.dispatchEvent(new Event('input', { bubbles: true }));
+        apply(); dialog.close();
+      } }, '설정 적용')] });
+  }
+  function starPath(ctx, x1, y1, x2, y2) {
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, rx = Math.abs(x2 - x1) / 2, ry = Math.abs(y2 - y1) / 2;
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + i * Math.PI / 5, scale = i % 2 ? .46 : 1;
+      const x = cx + Math.cos(angle) * rx * scale, y = cy + Math.sin(angle) * ry * scale;
+      if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
   function shapePicker(onPick) {
-    const choices = ['rect', 'triangle', 'ellipse'];
-    const popup = h('div', { class: 'draw-shape-menu', hidden: true }, choices.map((key) => button(key, () => { main.firstChild.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</svg>`; main.lastChild.textContent = labels[key] + ' ▾'; popup.hidden = true; onPick(key); })));
+    const choices = ['rect', 'triangle', 'ellipse', 'star'];
+    let selected = 'rect';
+    const select = (key) => { selected = key; main.firstChild.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</svg>`; main.lastChild.textContent = labels[key] + ' ▾'; popup.hidden = true; onPick(key); };
+    const popup = h('div', { class: 'draw-shape-menu', hidden: true }, choices.map((key) => button(key, () => select(key))));
     const main = button('rect', () => { popup.hidden = !popup.hidden; });
     main.lastChild.textContent = '도형 ▾';
-    return { el: h('div', { class: 'draw-shape-picker' }, main, popup), main, popup, choices };
+    return { el: h('div', { class: 'draw-shape-picker' }, main, popup), main, popup, choices, select, selected: () => selected };
+  }
+  function shapeSettings(shapePicker, compactButton, fillField, fillColorField) {
+    const buttons = shapePicker.choices.map((name) => button(name, () => {
+      shapePicker.select(name);
+      compactButton.querySelector('.draw-compact-glyph').replaceChildren(shapePicker.main.firstChild.firstChild.cloneNode(true));
+      buttons.forEach((item, index) => { const active = shapePicker.choices[index] === name; item.classList.toggle('on', active); item.setAttribute('aria-pressed', active ? 'true' : 'false'); });
+    }));
+    buttons.forEach((item, index) => { const active = shapePicker.choices[index] === shapePicker.selected(); item.classList.toggle('on', active); item.setAttribute('aria-pressed', active ? 'true' : 'false'); });
+    return [h('div', { class: 'draw-shape-choices' }, buttons), h('div', { class: 'draw-shape-fill-row' }, fillField, fillColorField)];
   }
   function smoothPath(ctx, points) {
     if (!points.length) return;
@@ -152,7 +240,11 @@ const DrawTools = (() => {
       const usable = wrap.clientWidth - parseFloat(style.paddingLeft || 0) - parseFloat(style.paddingRight || 0) - 2;
       const base = Math.min(Math.max(1, usable), canvas.width || 1100);
       canvas.style.maxWidth = 'none';
-      canvas.style.width = `${Math.round(base * zoom)}px`;
+      const displayWidth = Math.round(base * zoom);
+      canvas.style.width = `${displayWidth}px`;
+      const displayHeight = displayWidth * (canvas.height || 1) / (canvas.width || 1);
+      const verticalSpace = wrap.clientHeight - parseFloat(style.paddingTop || 0) - parseFloat(style.paddingBottom || 0);
+      canvas.style.marginTop = `${Math.max(0, Math.round((verticalSpace - displayHeight) / 2))}px`;
       label.textContent = `${Math.round(zoom * 100)}%`;
       wrap.dispatchEvent(new Event('draw-zoom-change'));
     };
@@ -192,15 +284,19 @@ const DrawTools = (() => {
     wrap.append(guideLayer);
     const rulerButton = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onclick: () => { rulerOn = !rulerOn; rulerButton.classList.toggle('on', rulerOn); rulerButton.setAttribute('aria-pressed', rulerOn); update(); } }, '자');
     const symmetryButton = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onclick: () => { symmetryOn = !symmetryOn; symmetryButton.classList.toggle('on', symmetryOn); symmetryButton.setAttribute('aria-pressed', symmetryOn); update(); } }, '대칭');
-    const rulerFields = h('div', { class: 'draw-guide-field', hidden: true }, '자 각도 ', rulerAngle, h('output', { class: 'draw-guide-angle' }, '0°'));
-    const rulerReset = h('button', { class: 'btn ghost', type: 'button', onclick: () => { rulerAngle.value = 0; update(); } }, '자 초기화');
+    const rulerFields = h('div', { class: 'draw-guide-field' }, h('label', null, '각도', rulerAngle), h('output', { class: 'draw-guide-angle' }, '0°'));
+    const rulerReset = h('button', { class: 'btn draw-guide-reset', type: 'button', title: '자 초기화', 'aria-label': '자 초기화', onclick: () => { rulerAngle.value = 0; update(); } }, actionIcon('reset'));
     rulerFields.append(rulerReset);
-    const symmetryFields = h('div', { class: 'draw-guide-fields', hidden: true }, h('label', null, '축 각도', symmetryAngle), fold);
-    symmetryFields.append(h('button', { class: 'btn ghost', type: 'button', onclick: () => { symmetryAngle.value = 0; axisX.value = 50; axisY.value = 50; fold.value = 2; update(); } }, '대칭축 초기화'));
+    const symmetryFields = h('div', { class: 'draw-guide-fields' }, h('label', null, '축 각도', symmetryAngle), fold);
+    const symmetryReset = h('button', { class: 'btn draw-guide-reset', type: 'button', title: '대칭축 초기화', 'aria-label': '대칭축 초기화', onclick: () => { symmetryAngle.value = 0; axisX.value = 50; axisY.value = 50; fold.value = 2; update(); } }, actionIcon('reset'));
+    symmetryFields.append(symmetryReset);
     function update() {
-      const c = canvas.getBoundingClientRect(), w = wrap.getBoundingClientRect();
-      const left = c.left - w.left + wrap.scrollLeft, top = c.top - w.top + wrap.scrollTop;
-      ruler.hidden = !rulerOn; axis.hidden = !symmetryOn; axisHandle.hidden = !symmetryOn; rulerFields.hidden = !rulerOn; symmetryFields.hidden = !symmetryOn;
+      const c = { width: canvas.offsetWidth, height: canvas.offsetHeight };
+      const left = canvas.offsetLeft, top = canvas.offsetTop;
+      ruler.hidden = !rulerOn; axis.hidden = !symmetryOn; axisHandle.hidden = !symmetryOn;
+      rulerFields.classList.toggle('is-disabled', !rulerOn); symmetryFields.classList.toggle('is-disabled', !symmetryOn);
+      rulerAngle.disabled = rulerReset.disabled = !rulerOn;
+      [symmetryAngle, axisX, axisY, fold, symmetryReset].forEach((control) => { control.disabled = !symmetryOn; });
       Object.assign(guideLayer.style, { left: `${left}px`, top: `${top}px`, width: `${c.width}px`, height: `${c.height}px` });
       const diameter = Math.ceil(Math.hypot(c.width, c.height) * 2);
       Object.assign(ruler.style, { left: `${(c.width - diameter) / 2}px`, top: `${(c.height - diameter) / 2}px`, width: `${diameter}px`, height: `${diameter}px`, transform: `rotate(${rulerAngle.value}deg)` });
@@ -220,13 +316,21 @@ const DrawTools = (() => {
       axisY.value = Math.round(Math.max(0, Math.min(100, (event.clientY - rect.top) / rect.height * 100)));
       update();
     });
-    const observer = new ResizeObserver(() => { if (wrap.isConnected) update(); else observer.disconnect(); }); observer.observe(wrap);
+    const observer = new ResizeObserver(() => { if (wrap.isConnected) update(); else observer.disconnect(); }); observer.observe(wrap); observer.observe(canvas);
     wrap.addEventListener('draw-zoom-change', update);
     requestAnimationFrame(update);
-    return { el: h('div', { class: 'draw-guide-controls' }, rulerButton, rulerFields, symmetryButton, symmetryFields),
+    const el = h('div', { class: 'draw-guide-controls' }, rulerButton, rulerFields, symmetryButton, symmetryFields);
+    const open = (kind) => {
+      const rows = kind === 'ruler' ? [[rulerButton, rulerFields]] : kind === 'symmetry' ? [[symmetryButton, symmetryFields]] : [[rulerButton, rulerFields], [symmetryButton, symmetryFields]];
+      const controls = rows.flat();
+      App.modal({ title: kind === 'ruler' ? '자 설정' : kind === 'symmetry' ? '대칭 설정' : '자·대칭 설정', wide: true,
+        body: h('div', { class: 'draw-guide-dialog' }, rows.map(([button, fields]) => h('div', { class: 'draw-guide-row' }, button, fields))),
+        onClose: () => el.append(...controls) });
+    };
+    return { el, open,
       project(start, point) { if (!rulerOn) return point; const a = Number(rulerAngle.value) * Math.PI / 180, dx = point[0] - start[0], dy = point[1] - start[1], length = dx * Math.cos(a) + dy * Math.sin(a); return [start[0] + length * Math.cos(a), start[1] + length * Math.sin(a)]; },
       symmetry() { return symmetryOn ? { x: canvas.width * Number(axisX.value) / 100, y: canvas.height * Number(axisY.value) / 100, angle: Number(symmetryAngle.value) * Math.PI / 180, fold: Number(fold.value) } : null; },
       rulerOn: () => rulerOn };
   }
-  return { button, labels, shapePicker, smoothPath, liveSegment, floodFill, selectionFrame, zoomControls, drawWithSymmetry, guideControls };
+  return { button, labels, shapePicker, shapeSettings, openSettings, actionIcon, penIcon, penPreview, canvasSettings, starPath, smoothPath, liveSegment, floodFill, selectionFrame, zoomControls, drawWithSymmetry, guideControls };
 })();

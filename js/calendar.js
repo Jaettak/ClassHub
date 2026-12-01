@@ -103,11 +103,11 @@ const Calendar = (() => {
       const days = Object.entries(exam.days || {}).sort(([a], [b]) => a.localeCompare(b));
       const detail = h('div', { class: 'exam-detail' },
         h('p', null, exam.start === exam.end ? exam.start : `${exam.start} ~ ${exam.end}`),
-        h('p', null, exam.showOnHome === false ? '메인 화면에 표시 안 함' : '메인 화면에 표시'),
         ...(days.length ? days.map(([date, rows]) => h('section', { class: 'exam-detail-day' },
           h('strong', null, date),
           rows.length ? h('ul', null, rows.map((row) => h('li', null,
-            `${row.period || '-'}교시 · ${row.subject || '과목 미입력'}${row.room ? ` · ${row.room}` : ''}${row.start ? ` · ${row.start}${row.end ? `~${row.end}` : ''}` : ''}`)))
+            h('span', { class: 'exam-subject-dot', style: { backgroundColor: colorFor(row.subject || '자습') } }),
+            `${row.period || '-'}교시 · ${row.subject || '과목 미입력'}${row.room ? ` · ${row.room}` : ''}${row.arrival ? ` · 입실 ${row.arrival}` : ''}${row.start ? ` · ${row.start}${row.end ? `~${row.end}` : ''}` : ''}`)))
             : h('p', { class: 'muted' }, '등록된 시험 과목이 없어요.'))) : [h('p', { class: 'muted' }, '등록된 시험 과목이 없어요.')]));
       const modal = App.modal({ title: exam.title, body: detail,
         footer: [h('button', { class: 'btn primary', type: 'button', onclick: () => { modal.close(); editExam(exam, () => { drawList(); after(); }); } }, '수정')] });
@@ -139,22 +139,24 @@ const Calendar = (() => {
       const period = h('input', { type: 'number', min: 1, max: 14, value: row.period || dateRows.get(ds).length + 1, 'aria-label': '교시' });
       const subject = h('input', { type: 'text', value: row.subject || '', placeholder: '과목', maxLength: 40, 'aria-label': '시험 과목' });
       const subjectChoice = h('div', { class: 'exam-subject-choice' }, subject,
-        h('button', { class: 'btn ghost', type: 'button', 'aria-label': '시험 과목 선택', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; }) }, '선택'));
+        h('button', { class: 'btn ghost', type: 'button', 'aria-label': '시험 과목 선택', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; }, { includeSelfStudy: true }) }, '선택'));
       const room = h('input', { type: 'text', value: row.room || '', placeholder: '교실', maxLength: 40, 'aria-label': '교실' });
       const slot = Store.get('timetable', {})?.periodTimes?.[Number(period.value) - 1] || {};
       const time = validExamTime(row.start || slot.start || ''), endTime = validExamTime(row.end || slot.end || '');
       const begin = h('input', { type: 'time', value: time, 'aria-label': '시작 시간' });
       const finish = h('input', { type: 'time', value: endTime, 'aria-label': '끝 시간' });
+      const arrival = h('input', { type: 'time', value: validExamTime(row.arrival || ''), 'aria-label': '입실 시간' });
       const line = h('div', { class: 'exam-subject-row' }, period, subjectChoice, room,
+        h('label', { class: 'exam-time-field' }, h('span', null, '입실'), arrival),
         h('label', { class: 'exam-time-field' }, h('span', null, '시작'), begin),
         h('label', { class: 'exam-time-field' }, h('span', null, '종료'), finish),
         h('button', { class: 'btn ghost', type: 'button', 'aria-label': '이 시험 과목 삭제', onclick: () => { line.remove(); dateRows.set(ds, dateRows.get(ds).filter((x) => x.line !== line)); } }, '×'));
-      dateRows.get(ds).push({ line, period, subject, room, begin, finish });
+      dateRows.get(ds).push({ line, period, subject, room, arrival, begin, finish });
       daysBox.querySelector(`[data-date="${ds}"] .exam-subjects`).append(line);
     };
     const drawDays = () => {
       const draft = Object.fromEntries([...dateRows].map(([ds, rows]) => [ds, rows.map((r) => ({
-        period: r.period.value, subject: r.subject.value, room: r.room.value, start: r.begin.value, end: r.finish.value
+        period: r.period.value, subject: r.subject.value, room: r.room.value, arrival: r.arrival.value, start: r.begin.value, end: r.finish.value
       }))]));
       daysBox.replaceChildren(); dateRows.clear();
       if (!start.value || !end.value || end.value < start.value) return;
@@ -182,8 +184,8 @@ const Calendar = (() => {
           if (exams().some((x) => x.id !== source?.id && x.start <= end.value && x.end >= start.value)) return App.toast('다른 시험기간과 날짜가 겹쳐요.');
           const days = {};
           for (const [ds, rows] of dateRows) {
-            days[ds] = rows.filter((r) => r.subject.value.trim()).map((r) => ({ period: Number(r.period.value), subject: r.subject.value.trim(), room: r.room.value.trim(), start: r.begin.value, end: r.finish.value }));
-            if (days[ds].some((r) => !r.period || r.period < 1 || !r.start || !r.end || r.end <= r.start)) return App.toast(`${ds} 과목의 교시와 시간을 확인해 주세요.`);
+            days[ds] = rows.filter((r) => r.subject.value.trim()).map((r) => ({ period: Number(r.period.value), subject: r.subject.value.trim(), room: r.room.value.trim(), arrival: r.arrival.value, start: r.begin.value, end: r.finish.value }));
+            if (days[ds].some((r) => !r.period || r.period < 1 || !r.start || !r.end || r.end <= r.start || r.arrival && r.arrival > r.start)) return App.toast(`${ds} 과목의 교시와 시간을 확인해 주세요.`);
           }
           const exam = { id: source?.id || uid(), kind: source?.kind || 'school', title: title.value.trim(), start: start.value, end: end.value, showOnHome: showOnHome.checked, days };
           Store.set('examPeriods', [...exams().filter((x) => x.id !== exam.id), exam]);
@@ -285,6 +287,12 @@ const Calendar = (() => {
     const base = ev.id ? events().find((x) => x.id === ev.id) : null;
     const src = base || ev;
     const isNew = !base;
+    const term = Store.get('timetableTerms', []).find((item) => item.id === src.sourceTerm);
+    const originalTable = term?.timetable || Store.get('timetable', {});
+    const originalDay = src.date ? parseDate(src.date).getDay() : -1;
+    const originalColumn = originalTable.days?.indexOf(WEEK[originalDay]) ?? -1;
+    const originalLesson = originalColumn >= 0 ? originalTable.cells?.[originalColumn]?.[Number(src.period) - 1] : null;
+    const originalTime = originalTable.periodTimes?.[Number(src.period) - 1] || {};
     const title = h('input', { type: 'text', value: src.title || '', placeholder: '예: 수학 수행평가', maxLength: 60 });
     const lessonSubject = src.schoolLesson ? App.subjectField('과목', src.selfStudy ? '' : src.subject || src.title?.replace(/\s*\(\d+교시\)$/, ''), { managedOnly: true }) : null;
     const eventSubject = !src.schoolLesson ? App.subjectField('과목 (선택)', src.subject || '') : null;
@@ -298,6 +306,12 @@ const Calendar = (() => {
         selfStudyButton.classList.toggle('on', selfStudy);
         selfStudyButton.setAttribute('aria-pressed', String(selfStudy));
         lessonSubject.el.classList.toggle('lesson-subject-inactive', selfStudy);
+        if (!selfStudy && originalLesson?.subject) {
+          lessonSubject.setValue(originalLesson.subject);
+          if (originalTime.start) start.value = originalTime.start;
+          if (originalTime.end) end.value = originalTime.end;
+          room.value = originalLesson.room || '';
+        }
         colorSource = selfStudy ? 'selfStudy' : 'subject';
         color = selfStudy ? colorFor('자습') : colorFor(lessonSubject.value());
         customPicker.value = color;
@@ -396,7 +410,7 @@ const Calendar = (() => {
       if (e < start.value) e = start.value;
       const chosenSubject = src.schoolLesson ? selfStudy ? '' : lessonSubject.value() : eventSubject.value();
       const rec = { ...(base || {}), id: src.id || uid(), date: dateMode.value === 'many' && !typeSel.value ? [...selectedDates].sort()[0] : date.value, start: start.value, end: e, title: t, memo: memo.value.trim(), room: src.schoolLesson ? room.value.trim() : src.room || '', subject: chosenSubject, colorSource: chosenSubject ? colorSource : 'custom', color: chosenSubject && colorSource === 'subject' ? colorFor(chosenSubject) : color, checkable: checkable.checked };
-      if (src.schoolLesson) { rec.period = Number(lessonPeriod.value); rec.selfStudy = selfStudy; if (selfStudy) { rec.colorSource = colorSource === 'custom' ? 'custom' : 'selfStudy'; rec.color = rec.colorSource === 'custom' ? color : colorFor('자습'); rec.checkable = false; } }
+      if (src.schoolLesson) { rec.period = Number(lessonPeriod.value); rec.selfStudy = selfStudy; if (selfStudy) { rec.colorSource = colorSource === 'custom' ? 'custom' : 'selfStudy'; rec.color = rec.colorSource === 'custom' ? color : colorFor('자습'); rec.checkable = false; } else if (base?.selfStudy && originalLesson?.subject === chosenSubject) rec.teacher = originalLesson.teacher || ''; }
       if (typeSel.value) {
         const days = typeSel.value === 'weekly' ? [...rDays].sort((a, b) => a - b) : [];
         rec.repeat = { type: typeSel.value, days: typeSel.value === 'weekly' && !days.length ? [parseDate(rec.date).getDay()] : days, until: until.value };
@@ -496,7 +510,7 @@ const Calendar = (() => {
         days.map((d) => h('div', { class: 'tl-lcell' },
           h('button', { class: 'btn ghost', type: 'button', onclick: () => {
             const ds = dateStr(d), notes = Notes.forDate(ds);
-            App.modal({ title: `${ds} 메모`, body: notes.length ? h('div', { class: 'nt-completed' }, notes.map((n) => h('button', { class: 'btn ghost', style: { background: Notes.noteColor(n) || '#fff4b8' }, type: 'button', onclick: () => Notes.show(n, redraw) }, n.title || n.body))) : h('p', { class: 'muted' }, '이 날의 메모가 없어요.'),
+            App.modal({ title: `${ds} 메모`, body: notes.length ? h('div', { class: 'nt-completed' }, notes.map((n) => h('button', { class: 'btn ghost', style: { background: Notes.noteColor(n) || '#fff4b8', color: Notes.textColor(n) }, type: 'button', onclick: () => Notes.show(n, redraw) }, n.title || n.body))) : h('p', { class: 'muted' }, '이 날의 메모가 없어요.'),
               footer: [h('button', { class: 'btn primary', type: 'button', onclick: () => Notes.openForDate(ds, redraw) }, '＋ 메모')] });
           } }, h('span', { class: 'week-memo-word' }, '메모 '), Notes.forDate(dateStr(d)).length)))));
     }
@@ -804,7 +818,7 @@ const Calendar = (() => {
           lessons.length ? h('div', { class: 'day-lessons' }, h('b', null, '수업 '), lessons.map((l) => h('button', { class: 'chip', type: 'button', style: { '--c': l.color || colorFor(l.subject) }, title: l.teacher || '', onclick: () => showEvent(l, drawDay) }, `${l.period} ${l.displayTitle}`))) : null,
           h('section', { class: 'cal-day-notes' },
             h('div', { class: 'title-row' }, h('b', null, '이 날의 메모'), h('button', { class: 'btn ghost', type: 'button', onclick: () => Notes.openForDate(ds, drawDay) }, '＋ 메모')),
-            dayNotes.length ? dayNotes.map((n) => h('button', { class: 'cal-note', type: 'button', style: { '--c': Notes.noteColor(n) }, onclick: () => Notes.show(n, drawDay) },
+            dayNotes.length ? dayNotes.map((n) => h('button', { class: 'cal-note', type: 'button', style: { '--c': Notes.noteColor(n), '--note-ink': Notes.textColor(n) }, onclick: () => Notes.show(n, drawDay) },
               h('b', null, n.title || '제목 없음'), h('span', null, n.body || ''))) : h('p', { class: 'muted' }, '시간이 정해지지 않은 메모가 없어요.')),
           timeline([focus], { big: true }, drawDay)));
       panel.replaceChildren(

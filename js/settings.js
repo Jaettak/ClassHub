@@ -1,8 +1,7 @@
 // 설정: 학교 정보, 알레르기, 화면, 백업, 초기화
 const Settings = (() => {
-  const DEFAULTS = { school: null, grade: '', cls: '', allergies: [], fontScale: 'normal', reduceMotion: false, timerSound: true, uiSound: true, soundVolume: 50, notesAutoTrashDays: 0, tabOrder: [], homeCardOrder: [], privateLockEnabled: true };
-  const SCALE = { small: '15px', normal: '16px', large: '18px' };
-  const DEVICE = ['fontScale', 'reduceMotion', 'timerSound', 'uiSound', 'soundVolume', 'tabOrder', 'homeCardOrder', 'enabledTabs'];
+  const DEFAULTS = { school: null, grade: '', cls: '', allergies: [], reduceMotion: false, timerSound: true, uiSound: true, soundVolume: 50, notesAutoTrashDays: 0, tabOrder: [], homeCardOrder: [], privateLockEnabled: true };
+  const DEVICE = ['reduceMotion', 'timerSound', 'uiSound', 'soundVolume', 'tabOrder', 'homeCardOrder', 'enabledTabs'];
   const unlocked = new Set();
   const protectedTabs = new Set(['wrong', 'timetable', 'subjects', 'calendar', 'activities', 'grades', 'meals', 'notes', 'study', 'whiteboard', 'schoolmap', 'timer']);
   const lockTabs = () => get().privateLockTabs || (get().privateLockEnabled === false ? [] : ['activities', 'grades']);
@@ -94,7 +93,7 @@ const Settings = (() => {
   function apply() {
     const s = get();
     const mobile = matchMedia('(max-width: 900px), (max-height: 520px) and (max-width: 950px)').matches;
-    document.documentElement.style.fontSize = mobile ? ({ small: '13px', normal: '14px', large: '16px' })[s.fontScale] || '14px' : SCALE[s.fontScale] || SCALE.normal;
+    document.documentElement.style.fontSize = mobile ? '14px' : '16px';
     document.body.classList.toggle('reduce-motion', !!s.reduceMotion);
   }
   window.addEventListener('resize', apply);
@@ -134,10 +133,6 @@ const Settings = (() => {
     const count = alBox.querySelector('.muted');
 
     // 화면
-    const scaleSeg = h('div', { class: 'seg' });
-    const drawScale = () => scaleSeg.replaceChildren(...[['small', '작게'], ['normal', '보통'], ['large', '크게']].map(([k, l]) => h('button', { type: 'button', class: 'seg-btn' + (draft.fontScale === k ? ' on' : ''),
-      onclick: () => { draft.fontScale = k; document.documentElement.style.fontSize = matchMedia('(max-width: 900px), (max-height: 520px) and (max-width: 950px)').matches ? ({ small: '13px', normal: '14px', large: '16px' })[k] : SCALE[k]; drawScale(); } }, l)));
-    drawScale();
     const motion = h('input', { type: 'checkbox', checked: !!draft.reduceMotion });
     const sound = h('input', { type: 'checkbox', checked: draft.timerSound !== false });
     const uiSound = h('input', { type: 'checkbox', checked: draft.uiSound !== false });
@@ -145,7 +140,6 @@ const Settings = (() => {
     const volumeLabel = h('output', null, `${volume.value}%`);
     volume.addEventListener('input', () => { volumeLabel.textContent = `${volume.value}%`; });
     const viewBox = section('화면 설정',
-      h('div', { class: 'set-row' }, h('span', null, '글자 크기'), scaleSeg),
       h('label', { class: 'check' }, motion, '애니메이션 효과 줄이기'));
     const soundBox = section('소리 설정',
       h('label', { class: 'check' }, sound, '타이머 끝날 때 소리 내기'),
@@ -447,7 +441,7 @@ const Settings = (() => {
     const content = h('div', null, versionHelp, body);
     const commit = () => {
       save({ school: draft.school, grade: grade.value.trim(), cls: cls.value.trim(), allergies: draft.allergies.slice().sort((a, b) => a - b),
-        fontScale: draft.fontScale, reduceMotion: motion.checked, timerSound: sound.checked, uiSound: uiSound.checked, soundVolume: Number(volume.value), notesAutoTrashDays: Number(cleanupDays.value), tabOrder: miniOrder.slice(), homeCardOrder: homeOrder.slice(), enabledTabs: enabledChoices.filter(({ input }) => input.checked).map(({ id }) => id), privateLockTabs: lockChoices.filter(({ input }) => input.checked).map(({ id }) => id), privateLockEnabled: true });
+        reduceMotion: motion.checked, timerSound: sound.checked, uiSound: uiSound.checked, soundVolume: Number(volume.value), notesAutoTrashDays: Number(cleanupDays.value), tabOrder: miniOrder.slice(), homeCardOrder: homeOrder.slice(), enabledTabs: enabledChoices.filter(({ input }) => input.checked).map(({ id }) => id), privateLockTabs: lockChoices.filter(({ input }) => input.checked).map(({ id }) => id), privateLockEnabled: true });
       if (!sound.checked) Timer.stopAlarm();
       m.close(); App.toast('설정을 저장했어요.'); App.route();
     };

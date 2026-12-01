@@ -30,13 +30,18 @@ const PdfCapture = (() => {
     const guides = DrawTools.guideControls(wrap, canvas);
     const touchPointers = new Set();
     const ctx = canvas.getContext('2d');
-    const ann = JSON.parse(JSON.stringify(rec.ann || []));
+    let pages = rec.pages?.length ? rec.pages.map((page) => ({ ...page, ann: JSON.parse(JSON.stringify(page.ann || [])) }))
+      : [{ base: rec.base, ann: JSON.parse(JSON.stringify(rec.ann || [])), background: rec.background || '#ffffff' }];
+    let pageIndex = Math.max(0, Math.min(pages.length - 1, Number(rec.activePage) || 0));
+    rec.base = pages[pageIndex].base;
+    let ann = JSON.parse(JSON.stringify(pages[pageIndex].ann || []));
     const undone = [];
     let clearPending = false;
     const tool = { name: 'pen', color: '#e53935', size: 4 };
     const opacity = h('input', { type: 'range', min: 5, max: 100, value: 100, 'aria-label': '펜 불투명도' });
     const shapeFill = h('input', { type: 'checkbox', 'aria-label': '도형 채우기' });
-    const background = h('input', { type: 'color', value: rec.background || '#ffffff', 'aria-label': '배경색' });
+    const shapeFillColor = h('input', { type: 'color', value: tool.color, 'aria-label': '도형 채울 색' });
+    const background = h('input', { type: 'color', value: pages[pageIndex].background || '#ffffff', 'aria-label': '배경색' });
     const drawingWidth = h('input', { type: 'number', min: 400, max: 4000, step: 100, 'aria-label': '오답 그림 너비' });
     const drawingHeight = h('input', { type: 'number', min: 300, max: 4000, step: 100, 'aria-label': '오답 그림 높이' });
     let cur = null;
@@ -74,15 +79,16 @@ const PdfCapture = (() => {
         const patch = patchImages.get(a.data); if (patch.complete && patch.naturalWidth) {
           ctx.save(); ctx.translate(a.x + a.w / 2, a.y + a.h / 2); ctx.rotate(a.angle || 0); ctx.drawImage(patch, -a.w / 2, -a.h / 2, a.w, a.h); ctx.restore();
         }
-      } else if (['line', 'rect', 'triangle', 'ellipse'].includes(a.t)) {
+      } else if (['line', 'rect', 'triangle', 'ellipse', 'star'].includes(a.t)) {
         ctx.globalAlpha = a.alpha ?? 1; ctx.strokeStyle = a.c; ctx.lineWidth = a.s * K(); ctx.lineCap = 'round';
         const [x1, y1] = a.p[0], [x2, y2] = a.p[1] || a.p[0];
         ctx.beginPath();
         if (a.t === 'line') { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
         else if (a.t === 'rect') ctx.rect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
         else if (a.t === 'triangle') { ctx.moveTo((x1 + x2) / 2, y1); ctx.lineTo(x2, y2); ctx.lineTo(x1, y2); ctx.closePath(); }
+        else if (a.t === 'star') DrawTools.starPath(ctx, x1, y1, x2, y2);
         else ctx.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.max(0.01, Math.abs(x2 - x1) / 2), Math.max(0.01, Math.abs(y2 - y1) / 2), 0, 0, Math.PI * 2);
-        if (a.filled && ['rect', 'triangle', 'ellipse'].includes(a.t)) { ctx.fillStyle = a.c; ctx.fill(); }
+        if (a.filled && ['rect', 'triangle', 'ellipse', 'star'].includes(a.t)) { ctx.fillStyle = a.fillColor || a.c; ctx.fill(); }
         else ctx.stroke();
         ctx.globalAlpha = 1;
       } else {
@@ -244,7 +250,7 @@ const PdfCapture = (() => {
       const [x, y] = pos(e);
       if (tool.name === 'eyedropper') { redraw(false); const pixel = ctx.getImageData(Math.max(0, Math.min(canvas.width - 1, Math.floor(x))), Math.max(0, Math.min(canvas.height - 1, Math.floor(y))), 1, 1).data; tool.color = '#' + [...pixel].slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join(''); color.value = tool.color; setTool('pen'); return; }
       if (tool.name === 'fill') { ann.push({ t: 'fill', c: tool.color, alpha: Number(opacity.value) / 100, p: [[x, y]] }); undone.length = 0; redraw(); return; }
-      cur = { t: tool.name, c: tool.color, s: tool.size, filled: shapeFill.checked, alpha: Number(opacity.value) / 100 * (tool.name === 'marker' ? .3 : 1), symmetry: guides.symmetry(), p: [[x, y]] };
+      cur = { t: tool.name, c: tool.color, s: tool.name === 'eraser' ? Number(eraserSize.value) : tool.size, filled: shapeFill.checked, fillColor: shapeFillColor.value, alpha: Number(opacity.value) / 100 * (tool.name === 'marker' ? .3 : 1), symmetry: guides.symmetry(), p: [[x, y]] };
       drawAnn(cur);
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -268,8 +274,7 @@ const PdfCapture = (() => {
       const [x, y] = pos(e);
       if (guides.rulerOn() && ['pen', 'marker'].includes(cur.t)) {
         cur.p.push(guides.project(cur.p[0], [x, y]));
-        if (cur.symmetry) { redraw(); DrawTools.drawWithSymmetry(ctx, cur.symmetry, () => drawAnn(cur)); }
-        else DrawTools.liveSegment(ctx, cur.p, cur.c, cur.s * K(), cur.alpha);
+        redraw(); DrawTools.drawWithSymmetry(ctx, cur.symmetry, () => drawAnn(cur));
         return;
       }
       if (!['pen', 'marker', 'eraser'].includes(cur.t)) { cur.p[1] = [x, y]; redraw(); drawAnn(cur); return; }
@@ -291,13 +296,16 @@ const PdfCapture = (() => {
     const folder = folderField(rec.folderId);
     const memo = h('textarea', { rows: 3, placeholder: '틀린 이유, 개념 정리, 다음에 할 일 등', value: rec.memo || '' });
 
-    const toolBtns = {};
+    const toolBtns = {}, compactBtns = {};
+    let compactShapeButton;
     const shapePicker = DrawTools.shapePicker((key) => setTool(key));
     const setTool = (n) => {
       commitText();
       tool.name = n;
       Object.entries(toolBtns).forEach(([k, b]) => b.classList.toggle('on', k === n));
+      Object.entries(compactBtns).forEach(([k, b]) => b.classList.toggle('on', k === n));
       shapePicker.main.classList.toggle('on', shapePicker.choices.includes(n));
+      compactShapeButton?.classList.toggle('on', shapePicker.choices.includes(n));
       canvas.style.cursor = n === 'text' ? 'text' : n === 'select' ? 'default' : 'crosshair';
       if (n !== 'select') { selection = null; selectedPatch = null; frame.hide(); }
     };
@@ -306,7 +314,9 @@ const PdfCapture = (() => {
     const color = h('input', { type: 'color', value: tool.color, 'aria-label': '색상', oninput: (e) => { tool.color = e.target.value; } });
     const quick = ['#e53935', '#1e66f5', '#2e9e5b', '#111111', '#ff9800'].map((c) => h('button', { type: 'button', class: 'sw', style: { background: c }, 'aria-label': c,
       onclick: () => { tool.color = c; color.value = c; } }));
-    const size = h('input', { type: 'range', min: 1, max: 24, value: tool.size, 'aria-label': '펜·지우개 굵기·글자 크기', oninput: (e) => { tool.size = Number(e.target.value); } });
+    const quickField = h('div', { class: 'draw-quick-colors' }, quick);
+    const size = h('input', { type: 'range', min: 1, max: 24, value: tool.size, 'aria-label': '펜 굵기·글자 크기', oninput: (e) => { tool.size = Number(e.target.value); } });
+    const eraserSize = h('input', { type: 'range', min: 1, max: 60, value: 12, 'aria-label': '지우개 굵기' });
     const selectAction = (label, action) => h('button', { class: 'btn', type: 'button', onclick: () => {
       if (action === 'paste') {
         if (!clipboard) return App.toast('먼저 영역을 복사하세요.');
@@ -343,49 +353,119 @@ const PdfCapture = (() => {
       canvas.width = w; canvas.height = h; drawingWidth.value = w; drawingHeight.value = h;
       invalidateFill();
       const blank = document.createElement('canvas'); blank.width = w; blank.height = h;
-      blank.getContext('2d').fillStyle = '#ffffff'; blank.getContext('2d').fillRect(0, 0, w, h);
+      const blankContext = blank.getContext('2d');
+      blankContext.fillStyle = '#ffffff'; blankContext.fillRect(0, 0, w, h);
+      if (rec.sourceType !== 'drawing' && img.complete && img.naturalWidth) blankContext.drawImage(img, 0, 0, w, h);
       rec.base = blank.toDataURL('image/png');
+      img.src = rec.base;
       selection = null; selectedPatch = null; frame.hide(); undone.length = 0; redraw();
     };
-    const bar = h('div', { class: 'ed-tools' },
-      h('div', { class: 'draw-toolbar-row' }, h('div', { class: 'draw-tool-buttons' }, Object.values(toolBtns), shapePicker.el), DrawTools.zoomControls(wrap, canvas)),
+    const colorField = h('label', { class: 'creative-color-label' }, '펜 색', color);
+    const sizeField = h('label', { class: 'size' }, '크기', size);
+    const eraserSizeField = h('label', { class: 'size' }, '지우개 굵기', eraserSize);
+    const opacityField = h('label', { class: 'creative-color-label' }, '불투명도', opacity);
+    const fillField = h('label', { class: 'creative-shape-fill' }, shapeFill, '도형 채우기');
+    const fillColorField = h('label', { class: 'creative-color-label draw-fill-color' }, '채울 색', shapeFillColor);
+    const backgroundField = h('label', { class: 'creative-color-label' }, '보드 색', background);
+    const widthField = h('label', { class: 'creative-size-label' }, '너비', drawingWidth);
+    const heightField = h('label', { class: 'creative-size-label' }, '높이', drawingHeight);
+    const applySize = h('button', { class: 'btn', type: 'button', onclick: resizeDrawing }, '크기 적용');
+    const zoom = DrawTools.zoomControls(wrap, canvas);
+    const normalToolRow = h('div', { class: 'draw-toolbar-row' }, h('div', { class: 'draw-tool-buttons' }, Object.values(toolBtns), shapePicker.el), zoom);
+    const undoButton = h('button', { type: 'button', class: 'btn', title: '이전', 'aria-label': '이전', onclick: () => { commitText(); if (clearPending && undone.at(-1)?.clear) { ann.push(...undone.at(-1).clear); clearPending = false; } else if (ann.length) { const last = ann.pop(), batch = [last]; if (last.group && ann.at(-1)?.group === last.group) batch.unshift(ann.pop()); undone.push(batch); selection = null; selectedPatch = null; frame.hide(); } redraw(); } }, '↶');
+    const redoButton = h('button', { type: 'button', class: 'btn', title: '이후', 'aria-label': '이후', onclick: () => { if (undone.length) { const next = undone.pop(); if (next.clear) { ann.length = 0; clearPending = false; } else ann.push(...next); } redraw(); } }, '↷');
+    const clearButton = h('button', { type: 'button', class: 'btn ghost', onclick: () => { commitText(); if (!ann.length) return; undone.length = 0; undone.push({ clear: ann.slice() }); clearPending = true; ann.length = 0; selection = null; selectedPatch = null; frame.hide(); redraw(); } }, '모두 지우기');
+    const bar = h('div', { class: 'ed-tools draw-legacy-tools' },
+      normalToolRow,
       h('div', { class: 'draw-toolbar-row' }, guides.el),
       h('div', { class: 'draw-toolbar-row' },
-      h('label', { class: 'creative-color-label' }, '펜 색', color), quick, h('label', { class: 'size' }, '크기', size),
-      h('label', { class: 'creative-color-label' }, '불투명도', opacity),
-      h('label', { class: 'creative-shape-fill' }, shapeFill, '도형 채우기'),
-      h('label', { class: 'creative-color-label' }, '보드 색', background),
-      rec.sourceType === 'drawing' ? h('label', { class: 'creative-size-label' }, '너비', drawingWidth) : null,
-      rec.sourceType === 'drawing' ? h('label', { class: 'creative-size-label' }, '높이', drawingHeight) : null,
-      rec.sourceType === 'drawing' ? h('button', { class: 'btn', type: 'button', onclick: resizeDrawing }, '크기 적용') : null),
-      h('div', { class: 'draw-toolbar-row' },
-      h('button', { type: 'button', class: 'btn', title: '이전', 'aria-label': '이전', onclick: () => { commitText(); if (clearPending && undone.at(-1)?.clear) { ann.push(...undone.at(-1).clear); clearPending = false; } else if (ann.length) { const last = ann.pop(), batch = [last]; if (last.group && ann.at(-1)?.group === last.group) batch.unshift(ann.pop()); undone.push(batch); selection = null; selectedPatch = null; frame.hide(); } redraw(); } }, sv('svg', { viewBox: '0 0 24 24', class: 'draw-history-icon', 'aria-hidden': 'true' }, sv('path', { d: 'M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))),
-      h('button', { type: 'button', class: 'btn', title: '이후', 'aria-label': '이후', onclick: () => { if (undone.length) { const next = undone.pop(); if (next.clear) { ann.length = 0; clearPending = false; } else ann.push(...next); } redraw(); } }, sv('svg', { viewBox: '0 0 24 24', class: 'draw-history-icon', 'aria-hidden': 'true' }, sv('path', { d: 'm15 7 5 5-5 5m5-5H10a6 6 0 0 0-6 6', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))),
-      h('button', { type: 'button', class: 'btn ghost', onclick: () => { commitText(); if (!ann.length) return; undone.length = 0; undone.push({ clear: ann.slice() }); clearPending = true; ann.length = 0; selection = null; selectedPatch = null; frame.hide(); redraw(); } }, '모두 지우기')));
+      colorField, quickField, sizeField, opacityField, fillField, backgroundField,
+      widthField, heightField, applySize),
+      h('div', { class: 'draw-toolbar-row' }, undoButton, redoButton, clearButton));
 
     const flatten = async () => { commitText(); await Promise.all([...patchImages.values()].map((image) => image.decode().catch(() => {}))); redraw(false); return canvas.toDataURL('image/png'); };
 
     async function saveIt() {
       const id = rec.id || uid();
       const flat = await flatten();
+      snapshotPage();
       try {
-        await Store.putImg(id, { flat, base: rec.base });
+        await Store.putImg(id, { flat, base: rec.base, pages, activePage: pageIndex });
       } catch (e) {
         App.toast('이미지를 저장하지 못했어요. 저장 공간을 확인해 주세요.');
         return;
       }
       const list = captures().filter((c) => c.id !== id);
-      list.unshift({ id, title: title.value.trim() || problemNumber.value.trim() || '제목 없음', subject: subject.value(), folderId: folder.value, problemNumber: problemNumber.value.trim(), sourceType: rec.sourceType || 'pdf', background: background.value, memo: memo.value.trim(), ann, created: rec.created || Date.now() });
+      list.unshift({ id, title: title.value.trim() || problemNumber.value.trim() || '제목 없음', subject: subject.value(), folderId: folder.value, problemNumber: problemNumber.value.trim(), sourceType: rec.sourceType || 'pdf', background: background.value, memo: memo.value.trim(), ann, activePage: pageIndex, pageCount: pages.length, created: rec.created || Date.now() });
       Store.set('captures', list);
       m.close();
       App.toast('저장했어요!');
       after();
     }
 
+    const pageNumber = h('input', { type: 'number', min: 1, max: pages.length, value: pageIndex + 1, 'aria-label': '이동할 오답 페이지 번호' });
+    const pageCount = h('span', { class: 'creative-page-count' }, `/ ${pages.length}`);
+    const updatePageLabel = () => { pageNumber.value = pageIndex + 1; pageNumber.max = pages.length; pageCount.textContent = `/ ${pages.length}`; };
+    const snapshotPage = () => { pages[pageIndex] = { base: rec.base, ann: JSON.parse(JSON.stringify(ann)), background: background.value }; };
+    const restorePage = (index, keepCurrent = true) => {
+      if (index < 0 || index >= pages.length || index === pageIndex && keepCurrent) return;
+      commitText();
+      if (keepCurrent) snapshotPage();
+      pageIndex = index;
+      const page = pages[index];
+      rec.base = page.base; ann = JSON.parse(JSON.stringify(page.ann || [])); background.value = page.background || '#ffffff';
+      undone.length = 0; clearPending = false; selection = null; selectedPatch = null; frame.hide(); invalidateFill();
+      updatePageLabel();
+      img.src = rec.base;
+    };
+    const pageBar = h('div', { class: 'creative-page-bar' },
+      h('button', { class: 'btn', type: 'button', 'aria-label': '이전 페이지', onclick: () => restorePage(pageIndex - 1) }, '‹'),
+      h('label', null, '페이지', pageNumber, pageCount),
+      h('button', { class: 'btn', type: 'button', 'aria-label': '다음 페이지', onclick: () => restorePage(pageIndex + 1) }, '›'),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => {
+        snapshotPage();
+        const blank = document.createElement('canvas'); blank.width = canvas.width || 2000; blank.height = canvas.height || 1200;
+        const context = blank.getContext('2d'); context.fillStyle = '#fff'; context.fillRect(0, 0, blank.width, blank.height);
+        pages.push({ base: blank.toDataURL('image/png'), ann: [], background: '#ffffff' });
+        restorePage(pages.length - 1, false);
+      } }, '＋ 페이지'));
+    pageNumber.addEventListener('change', () => { restorePage(Number(pageNumber.value) - 1); updatePageLabel(); });
+    const small = (label, glyph, action) => h('button', { class: 'btn draw-compact-btn', type: 'button', title: label, 'aria-label': label, onclick: action },
+      h('span', { class: 'draw-compact-glyph' }, glyph), h('span', { class: 'draw-compact-label' }, label));
+    const compactToolbar = h('div', { class: 'draw-compact-toolbar' });
+    compactShapeButton = small('도형', shapePicker.main.firstChild.firstChild.cloneNode(true), () => DrawTools.openSettings('도형', DrawTools.shapeSettings(shapePicker, compactShapeButton, fillField, fillColorField)));
+    const penPreview = DrawTools.penPreview(color, size, eraserSize, opacity, () => tool.name === 'eraser');
+    const penColorButton = small('펜 설정', DrawTools.penIcon(color.value), () => {
+      penPreview.draw(); DrawTools.openSettings('펜 설정', [colorField, quickField, sizeField, eraserSizeField, opacityField, penPreview.el], true);
+    });
+    const updatePenIcon = () => penColorButton.querySelector('[data-pen-line]').setAttribute('stroke', color.value);
+    color.addEventListener('input', updatePenIcon);
+    quickField.addEventListener('click', () => { updatePenIcon(); penPreview.draw(); });
+    ['select', 'pen', 'marker', 'line', 'text', 'eraser', 'fill', 'eyedropper'].forEach((name) => { compactBtns[name] = DrawTools.button(name, () => setTool(name)); compactToolbar.append(compactBtns[name]); });
+    compactBtns.pen.classList.add('on');
+    const compactZoomSlot = h('div', { class: 'draw-compact-zoom' });
+    compactToolbar.append(
+      compactShapeButton,
+      penColorButton,
+      small('자·대칭', DrawTools.actionIcon('guides'), () => guides.open('both')),
+      small('캔버스 설정', DrawTools.actionIcon('canvas'), () => DrawTools.canvasSettings(drawingWidth, drawingHeight, background, resizeDrawing)),
+      compactZoomSlot,
+      small('되돌리기', '↶', () => undoButton.click()), small('다시 실행', '↷', () => redoButton.click()),
+      small('모두 지우기', DrawTools.actionIcon('trash'), () => clearButton.click()),
+      small('PNG 받기', DrawTools.actionIcon('folder'), async () => App.download(`${title.value.trim() || '오답'}.png`, await flatten())),
+      small('저장', DrawTools.actionIcon('save'), saveIt));
+    compactZoomSlot.append(zoom);
+    const fullButton = h('button', { class: 'btn creative-full-button', type: 'button', 'aria-label': '캔버스 전체보기', onclick: () => {
+      const full = m.el.classList.toggle('ed-fullscreen');
+      fullButton.textContent = full ? '⤡ 전체보기 닫기' : '⤢ 전체보기';
+    } }, '⤢ 전체보기');
+    const canvasFooter = h('div', { class: 'creative-canvas-footer' }, pageBar, fullButton);
+
     const m = App.modal({
       title: rec.id ? '오답 편집' : '오답 정리하기',
       wide: true,
-      body: [bar, wrap, h('div', { class: 'row2' }, App.field('제목', title), subject.el), App.field('보관함', folder), App.field('문제 번호 (선택)', problemNumber), App.field('메모', memo)],
+      body: [bar, compactToolbar, wrap, canvasFooter, h('div', { class: 'ed-metadata row2' }, App.field('제목', title), subject.el),
+        h('div', { class: 'ed-metadata' }, App.field('보관함', folder), App.field('문제 번호 (선택)', problemNumber), App.field('메모', memo))],
       footer: [
         h('button', { class: 'btn', type: 'button', onclick: async () => App.download(`${title.value.trim() || '오답'}.png`, await flatten()) }, 'PNG로 저장'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => m.close() }, '취소'),
@@ -654,7 +734,7 @@ const PdfCapture = (() => {
         const open = async () => {
           const o = await Store.getImg(c.id);
           if (!o) return App.toast('이미지를 찾을 수 없어요.');
-          openEditor({ ...c, base: o.base }, drawGallery);
+          openEditor({ ...c, base: o.base, pages: o.pages, activePage: o.activePage ?? c.activePage }, drawGallery);
         };
         const detail = () => {
           const image = textOnly ? null : h('img', { class: 'cap-detail-image', alt: c.title });

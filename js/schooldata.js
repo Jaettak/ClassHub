@@ -330,7 +330,7 @@ const SchoolData = (() => {
     const w = floor.width || 1000, height = floor.height || 700, features = floor.features || [];
     const imageKey = `school-floor-${floor.id}`;
     const update = (patch) => { Store.set('schoolPlaces', Store.get('schoolPlaces', []).map((row) => row.id === floor.id ? { ...row, ...patch } : row)); after(); };
-    const zoom = h('input', { type: 'range', min: 1, max: 3, step: .25, value: 1, 'aria-label': '지도 확대' });
+    let zoom = 1;
     const image = sv('image', { x: 0, y: 0, width: w, height, preserveAspectRatio: 'none' });
     const map = sv('svg', { viewBox: `0 0 ${w} ${height}`, role: 'img', 'aria-label': `${floor.name} 지도 사진` },
       sv('rect', { x: 0, y: 0, width: w, height, fill: '#eef1f6' }), image);
@@ -364,6 +364,7 @@ const SchoolData = (() => {
         sv('title', null, marker.name)));
     });
     map.addEventListener('click', (event) => {
+      if (dragged) { dragged = false; return; }
       if (!placing) return;
       const point = map.createSVGPoint(); point.x = event.clientX; point.y = event.clientY;
       const at = point.matrixTransform(map.getScreenCTM().inverse());
@@ -378,18 +379,48 @@ const SchoolData = (() => {
       const offsetX = clientX-rect.left, offsetY = clientY-rect.top;
       const oldWidth = map.getBoundingClientRect().width, oldHeight = map.getBoundingClientRect().height;
       const anchorX = (scroller.scrollLeft+offsetX)/oldWidth, anchorY = (scroller.scrollTop+offsetY)/oldHeight;
-      zoom.value = Math.max(1, Math.min(3, next));
-      map.style.width = `${Number(zoom.value)*100}%`;
-      scroller.classList.toggle('zoomed', Number(zoom.value) > 1);
+      zoom = Math.max(1, Math.min(3, next));
+      map.style.width = `${zoom*100}%`;
+      scroller.classList.toggle('zoomed', zoom > 1);
       scroller.scrollLeft = anchorX*map.getBoundingClientRect().width-offsetX;
       scroller.scrollTop = anchorY*map.getBoundingClientRect().height-offsetY;
     };
-    zoom.addEventListener('input', () => { const r = scroller.getBoundingClientRect(); applyZoom(Number(zoom.value), r.left+r.width/2, r.top+r.height/2); });
-    scroller.addEventListener('wheel', (event) => { event.preventDefault(); applyZoom(Number(zoom.value)+(event.deltaY < 0 ? .2 : -.2), event.clientX, event.clientY); }, { passive: false });
-    let pan = null;
-    scroller.addEventListener('pointerdown', (event) => { if (placing || Number(zoom.value) <= 1 || event.target.closest('.school-photo-marker')) return; pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop }; scroller.setPointerCapture(event.pointerId); });
-    scroller.addEventListener('pointermove', (event) => { if (!pan || pan.id !== event.pointerId) return; scroller.scrollLeft = pan.left+pan.x-event.clientX; scroller.scrollTop = pan.top+pan.y-event.clientY; });
-    const stopPan = (event) => { if (pan?.id === event.pointerId) pan = null; };
+    scroller.addEventListener('wheel', (event) => { event.preventDefault(); applyZoom(zoom+(event.deltaY < 0 ? .2 : -.2), event.clientX, event.clientY); }, { passive: false });
+    let pan = null, pinch = null, dragged = false;
+    const touches = new Map();
+    const twoTouches = () => [...touches.values()].slice(0, 2);
+    scroller.addEventListener('pointerdown', (event) => {
+      if (placing || event.target.closest('.school-photo-marker')) return;
+      if (!touches.size) dragged = false;
+      if (event.pointerType === 'touch') touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      scroller.setPointerCapture(event.pointerId);
+      if (touches.size === 2) {
+        const [a, b] = twoTouches();
+        pinch = { distance: Math.hypot(a.x-b.x, a.y-b.y), zoom };
+        pan = null;
+      } else if (zoom > 1) pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop };
+    });
+    scroller.addEventListener('pointermove', (event) => {
+      if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pinch && touches.size >= 2) {
+        const [a, b] = twoTouches();
+        applyZoom(pinch.zoom * Math.hypot(a.x-b.x, a.y-b.y) / Math.max(1, pinch.distance), (a.x+b.x)/2, (a.y+b.y)/2);
+        dragged = true;
+      } else if (pan?.id === event.pointerId) {
+        scroller.scrollLeft = pan.left+pan.x-event.clientX;
+        scroller.scrollTop = pan.top+pan.y-event.clientY;
+        if (Math.abs(pan.x-event.clientX)+Math.abs(pan.y-event.clientY) > 6) dragged = true;
+      }
+    });
+    const stopPan = (event) => {
+      touches.delete(event.pointerId);
+      if (pan?.id === event.pointerId) pan = null;
+      if (touches.size < 2) pinch = null;
+      if (touches.size === 1 && zoom > 1) {
+        const [id, point] = [...touches][0];
+        pan = { id, x: point.x, y: point.y, left: scroller.scrollLeft, top: scroller.scrollTop };
+      }
+    };
     scroller.addEventListener('pointerup', stopPan); scroller.addEventListener('pointercancel', stopPan);
     const moveFloor = (offset) => {
       const items = Store.get('schoolPlaces', []).slice(), index = items.findIndex((item) => item.id === floor.id);
@@ -406,7 +437,6 @@ const SchoolData = (() => {
         editing ? h('button', { class: 'btn', type: 'button', onclick: () => { const name = prompt('층 이름', floor.name)?.trim(); if (name) update({ name }); } }, '이름 변경') : null,
         h('button', { class: 'btn', type: 'button', onclick: () => { placing = true; App.toast('사진에서 마커를 놓을 위치를 눌러 주세요.'); } }, '마커 추가'),
         editing ? h('button', { class: 'btn', type: 'button', onclick: () => uploadFloorImages(after, floor) }, '사진 교체') : null,
-        h('label', { class: 'school-zoom' }, '확대', zoom),
         editing ? h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (!await App.confirm(`${floor.name} 지도를 삭제할까요?`)) return; await Store.delImg(imageKey); Store.set('schoolPlaces', Store.get('schoolPlaces', []).filter((row) => row.id !== floor.id)); after(); } }, '지도 삭제') : null),
       scroller, h('details', { class: 'school-photo-info' }, h('summary', null, '지도 정보'),
         h('p', { class: 'muted' }, `${floor.floorImageFile || '사진 미첨부'} · 마커 ${features.length}개 · 사진은 이 기기에 저장되고 Drive를 연결하면 동기화돼요.`)));

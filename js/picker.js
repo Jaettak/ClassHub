@@ -61,16 +61,26 @@ const ClassHubPicker = (() => {
       const wrap = document.createElement('div'); wrap.className = 'ch-time-column';
       const label = document.createElement('strong'); label.textContent = title;
       const list = document.createElement('div'); list.className = 'ch-time-list';
-      for (let i = 0; i < total; i++) {
-        const item = button(two(i), () => { choose(i); [...list.children].forEach((child) => child.classList.remove('selected')); item.classList.add('selected'); }, 'ch-time-option');
+      for (let copy = 0; copy < 3; copy++) for (let i = 0; i < total; i++) {
+        const item = button(two(i), () => {
+          choose(i);
+          [...list.children].forEach((child) => child.classList.toggle('selected', Number(child.dataset.value) === i));
+        }, 'ch-time-option');
+        item.dataset.value = i;
         if (i === selected) item.classList.add('selected');
         list.append(item);
       }
       wrap.append(label, list);
       requestAnimationFrame(() => {
-        const selected = list.querySelector('.selected');
-        if (selected) list.scrollTop = selected.offsetTop - list.clientHeight / 2 + selected.offsetHeight / 2;
+        const middle = list.children[total + selected];
+        if (middle) list.scrollTop = middle.offsetTop - list.clientHeight / 2 + middle.offsetHeight / 2;
       });
+      list.addEventListener('scroll', () => {
+        const block = list.children[total]?.offsetTop - list.children[0]?.offsetTop;
+        if (!block) return;
+        if (list.scrollTop < block * .5) list.scrollTop += block;
+        else if (list.scrollTop > block * 1.5) list.scrollTop -= block;
+      }, { passive: true });
       return wrap;
     };
     columns.append(makeColumn('시', 24, hour, (n) => { hour = n; }), makeColumn('분', 60, minute, (n) => { minute = n; }));

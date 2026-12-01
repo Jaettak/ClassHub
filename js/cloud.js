@@ -5,6 +5,7 @@ const Cloud = (() => {
   const LOCAL_KEYS = new Set();
   const keys = ['timetable', 'timetableTerms', 'ttFriends', 'subjectCatalog', 'hiddenSubjects', 'subjectColors', 'subjectAutoColors', 'subjectFamilies', 'activityColorRules', 'subjectRooms', 'subjectRoomOptions', 'subjectTeachers', 'events', 'examPeriods', 'lessonDayNotes', 'eventSavedColors', 'activities', 'grades', 'schoolReportExtras', 'schoolImportPackages', 'notes', 'noteFolders', 'notesViewMode', 'studyPages', 'whiteboards', 'schoolPlaces', 'captures', 'settings', 'mealSchool', 'mealFavorites', 'mealFavoriteNames', 'timer', 'timerLog', 'homeSideMode', 'weekLessonsVisible', 'calPieOpen'];
   let auth, firestore, user = null, unsubscribe = null, ready = false, configured = false, syncing = false, remote = {}, queue = [], loaded = false, guest = false;
+  let lastRefresh = 0;
   let refreshTimer = null;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const opKey = (key, id) => key + '|' + id;
@@ -123,6 +124,18 @@ const Cloud = (() => {
     if (!ready) Timer.init();
     ready = true; scheduleRefresh(); flush();
   }
+  async function refreshNow(quiet = false) {
+    if (!user || !firestore || !navigator.onLine) return false;
+    if (quiet && Date.now() - lastRefresh < 15000) return true;
+    lastRefresh = Date.now();
+    try {
+      const snapshot = await firestore.collection('users').doc(user.uid).collection('records').get({ source: 'server' });
+      receive(snapshot);
+      await flush();
+      if (!quiet) App.toast('다른 기기의 기록을 확인했어요.');
+      return true;
+    } catch (_) { if (!quiet) App.toast('연결을 확인할 수 없어요. 인터넷 연결을 확인해 주세요.'); return false; }
+  }
   function showGate(message = '') {
     const root = document.getElementById('app'); root.replaceChildren(); root.className = 'auth-gate';
     const status = h('p', { class: 'muted', role: 'status' }, message);
@@ -168,7 +181,7 @@ const Cloud = (() => {
     firebase.initializeApp(c); auth = firebase.auth(); firestore = firebase.firestore();
     guest = sessionStorage.getItem('classhub:guest') === '1';
     auth.onAuthStateChanged((next) => signedIn(next).catch((e) => showGate(e.message)));
-    window.addEventListener('online', flush);
+    window.addEventListener('online', () => { flush(); refreshNow(true); });
   }
   async function migrate() {
     if (!user) return;
@@ -208,5 +221,5 @@ const Cloud = (() => {
         h('button', { class: 'btn', type: 'button', onclick: () => auth.signOut() }, '로그아웃'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { flush(); App.toast(queue.length ? `저장 대기 ${queue.length}건` : loaded ? '클라우드 동기화 중이에요.' : '연결을 확인 중이에요.'); } }, '동기화 상태 확인')));
   }
-  return { init, showGate, accountSection, get configured() { return configured; }, get ready() { return !configured || ready || guest; }, get user() { return user; } };
+  return { init, showGate, accountSection, refreshNow, get configured() { return configured; }, get ready() { return !configured || ready || guest; }, get user() { return user; } };
 })();

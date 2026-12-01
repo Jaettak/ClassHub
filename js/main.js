@@ -3,8 +3,20 @@ const Home = (() => {
   let selectedDate = new Date();
   let followToday = true;
   let clockTimer, sideObserver, dateListeners;
+  const logoAudio = new Audio('assets/logo-tap.wav');
+  logoAudio.preload = 'auto';
   const easterAudio = new Audio('assets/easter-fall.wav');
   easterAudio.preload = 'auto';
+  function playLogoSound() {
+    const settings = Settings.get(), volume = Number(settings.soundVolume ?? 50);
+    if (settings.uiSound === false || volume <= 0) return;
+    try {
+      logoAudio.pause();
+      logoAudio.currentTime = 0;
+      logoAudio.volume = Math.min(1, volume / 50);
+      logoAudio.play().catch(() => {});
+    } catch (_) { /* 소리를 낼 수 없어도 로고 동작은 계속한다. */ }
+  }
   function playEasterSound() {
     const settings = Settings.get(), volume = Number(settings.soundVolume ?? 50);
     if (settings.uiSound === false || volume <= 0) return;
@@ -74,7 +86,7 @@ const Home = (() => {
       const refreshNotes = () => {
         const notes = Notes.forDate(ds);
         body.replaceChildren(...(notes.length
-          ? notes.map((n) => h('button', { class: 'btn ghost', style: { '--c': Notes.noteColor(n) || '#fff4b8' }, type: 'button', onclick: () => Notes.show(n, () => { refreshNotes(); drawSide(); }) }, n.title || n.body))
+          ? notes.map((n) => h('button', { class: 'btn ghost', style: { '--c': Notes.noteColor(n) || '#fff4b8', '--note-ink': Notes.textColor(n) }, type: 'button', onclick: () => Notes.show(n, () => { refreshNotes(); drawSide(); }) }, n.title || n.body))
           : [h('p', { class: 'muted' }, '이 날의 메모가 없어요.')]));
       };
       refreshNotes();
@@ -123,7 +135,8 @@ const Home = (() => {
     logo.addEventListener('focus', bounce);
     let logoPresses = 0;
     logo.addEventListener('click', () => {
-      if (++logoPresses < 50) return;
+      Cloud.refreshNow(true);
+      if (++logoPresses < 50) { playLogoSound(); return; }
       logoPresses = 0; logo.classList.remove('go');
       playEasterSound();
       const original = logo.querySelector('.logo-books');

@@ -8,6 +8,14 @@ const Notes = (() => {
   const folders = () => Store.get('noteFolders', []);
   const active = () => load().filter((n) => !n.deletedAt);
   const noteColor = (n) => n.subject && n.subjectColorMode === 'subject' ? colorFor(n.subject) : n.color;
+  const autoTextColor = (background) => {
+    if (!/^#[0-9a-f]{6}$/i.test(background || '')) return '#0f1f45';
+    const channels = [1, 3, 5].map((i) => parseInt(background.slice(i, i + 2), 16) / 255)
+      .map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    const light = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+    return light < .179 ? '#ffffff' : '#0f1f45';
+  };
+  const textColor = (n) => /^#[0-9a-f]{6}$/i.test(n.textColor || '') ? n.textColor : autoTextColor(noteColor(n));
   const imageKey = (noteId, imageId) => `note-${noteId}-${imageId}`;
   const removeImages = async (note) => { for (const image of note.images || []) await Store.delImg(imageKey(note.id, image.id)); };
   const galleryPhoto = (noteId, photo, data = '') => {
@@ -70,6 +78,7 @@ const Notes = (() => {
 
   function edit(n, after) {
     const isNew = !n.id;
+    let dirty = false;
     const title = h('input', { type: 'text', value: n.title || '', placeholder: '제목 (선택)', maxLength: 60 });
     const body = h('textarea', { rows: 9, placeholder: '메모를 적어 보세요', value: n.body || '' });
     const photos = (n.images || []).map((photo) => ({ ...photo }));
@@ -78,13 +87,13 @@ const Notes = (() => {
     const cameraInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
     const renderPhotos = () => photoList.replaceChildren(...photos.map((photo) => h('div', { class: 'nt-photo-item' },
       galleryPhoto(n.id, photo, photo.data),
-      h('button', { class: 'nt-photo-remove', type: 'button', 'aria-label': `${photo.name || '사진'} 제거`, onclick: () => { photos.splice(photos.indexOf(photo), 1); renderPhotos(); } }, '×'))));
+      h('button', { class: 'nt-photo-remove', type: 'button', 'aria-label': `${photo.name || '사진'} 제거`, onclick: () => { dirty = true; photos.splice(photos.indexOf(photo), 1); renderPhotos(); } }, '×'))));
     const addFiles = async (files) => {
       for (const file of [...files]) {
         if (!file.type.startsWith('image/') || file.size > 12 * 1024 * 1024) { App.toast('12MB 이하 사진 파일을 선택해 주세요.'); continue; }
         if (photos.length >= 12) { App.toast('메모 한 개에 사진은 최대 12장까지 넣을 수 있어요.'); break; }
         const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error); reader.readAsDataURL(file); });
-        photos.push({ id: uid(), name: file.name || '사진', type: file.type, data });
+        photos.push({ id: uid(), name: file.name || '사진', type: file.type, data }); dirty = true;
       }
       renderPhotos();
     };
@@ -94,7 +103,7 @@ const Notes = (() => {
       h('option', { value: '' }, '기본 보관함'),
       folders().map((f) => h('option', { value: f.id, selected: f.id === (n.folderId || (selectedFolder === '*' ? '' : selectedFolder)) }, f.name)));
     const subject = h('input', { type: 'text', value: n.subject || '', placeholder: '과목 없음', maxLength: 50 });
-    const subjectChoice = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; useSubjectColor(name); }) }, '과목 선택');
+    const subjectChoice = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(subject.value, (name) => { dirty = true; subject.value = name; useSubjectColor(name); }) }, '과목 선택');
     const noteDate = h('input', { type: 'date', value: n.date || '' });
     const endDate = h('input', { type: 'date', value: n.dateEnd || '' });
     const extraDate = h('input', { type: 'date' });
@@ -103,11 +112,11 @@ const Notes = (() => {
       [['none', '날짜 없음'], ['one', '하루'], ['range', '기간'], ['many', '여러 날짜']].map(([value, label]) =>
         h('option', { value, selected: value === (n.dates?.length ? 'many' : n.dateEnd ? 'range' : n.date ? 'one' : 'none') }, label)));
     const dateList = h('div', { class: 'nt-dates' });
-    const drawDates = () => dateList.replaceChildren(...[...selectedDates].sort().map((ds) => h('button', { class: 'fchip', type: 'button', 'aria-label': `${ds} 제거`, onclick: () => { selectedDates.delete(ds); drawDates(); } }, `${ds} ×`)));
+    const drawDates = () => dateList.replaceChildren(...[...selectedDates].sort().map((ds) => h('button', { class: 'fchip', type: 'button', 'aria-label': `${ds} 제거`, onclick: () => { dirty = true; selectedDates.delete(ds); drawDates(); } }, `${ds} ×`)));
     const singleField = App.field('날짜', noteDate);
     const endField = App.field('마지막 날짜', endDate);
     const manyField = h('div', { class: 'field' }, h('span', null, '날짜 추가'), h('div', { class: 'set-row' }, extraDate,
-      h('button', { class: 'btn', type: 'button', onclick: () => { if (extraDate.value) { selectedDates.add(extraDate.value); extraDate.value = ''; drawDates(); } } }, '＋ 추가')), dateList);
+      h('button', { class: 'btn', type: 'button', onclick: () => { if (extraDate.value) { dirty = true; selectedDates.add(extraDate.value); extraDate.value = ''; drawDates(); } } }, '＋ 추가')), dateList);
     const drawMode = () => {
       singleField.hidden = !['one', 'range'].includes(mode.value);
       endField.hidden = mode.value !== 'range';
@@ -118,27 +127,36 @@ const Notes = (() => {
     let color = noteColor(n) || folders().find((f) => f.id === (n.folderId || selectedFolder))?.color || COLORS[active().length % COLORS.length];
     let subjectColorMode = n.subjectColorMode || 'custom';
     let pinned = !!n.pinned;
-    const colorPicker = h('input', { type: 'color', value: color, 'aria-label': '메모 색상', onchange: () => { color = colorPicker.value; subjectColorMode = 'custom'; } });
-    const useSubjectColor = (name) => { if (name) { subjectColorMode = 'subject'; color = colorFor(name); colorPicker.value = color; } };
+    const automaticText = h('input', { type: 'checkbox', checked: !n.textColor });
+    const textColorPicker = h('input', { type: 'color', value: n.textColor || autoTextColor(color), 'aria-label': '메모 글씨 색상' });
+    const updateAutoText = () => { textColorPicker.disabled = automaticText.checked; if (automaticText.checked) textColorPicker.value = autoTextColor(color); };
+    const colorPicker = h('input', { type: 'color', value: color, 'aria-label': '메모 색상', onchange: () => { color = colorPicker.value; subjectColorMode = 'custom'; updateAutoText(); } });
+    const useSubjectColor = (name) => { if (name) { subjectColorMode = 'subject'; color = colorFor(name); colorPicker.value = color; updateAutoText(); } };
+    automaticText.addEventListener('change', updateAutoText); updateAutoText();
     subject.addEventListener('change', () => useSubjectColor(subject.value.trim()));
     folder.addEventListener('change', () => {
       const folderColor = folders().find((f) => f.id === folder.value)?.color;
-      if (folderColor) { color = folderColor; subjectColorMode = 'custom'; colorPicker.value = color; }
+      if (folderColor) { color = folderColor; subjectColorMode = 'custom'; colorPicker.value = color; updateAutoText(); }
     });
     const pin = h('input', { type: 'checkbox', checked: pinned, onchange: () => { pinned = pin.checked; } });
     const m = App.modal({
       title: isNew ? '새 메모' : '메모 수정',
+      beforeClose: () => !dirty || App.confirm('저장하지 않은 변경 사항이 있어요. 나갈까요?'),
       body: [App.field('제목', title), App.field('내용', body),
         h('div', { class: 'field' }, h('span', null, '사진'), h('div', { class: 'set-row set-btns' },
           h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, '사진 파일·갤러리에서 추가'),
           h('button', { class: 'btn', type: 'button', onclick: () => cameraInput.click() }, '사진 찍기')),
           fileInput, cameraInput, photoList),
-        App.field('보관함', folder), App.field('과목', h('div', { class: 'study-subject-controls' }, subjectChoice, subject)), App.field('날짜 연결', mode), singleField, endField, manyField, App.field('색상', colorPicker), h('label', { class: 'check' }, pin, '맨 위에 고정')],
+        App.field('보관함', folder), App.field('과목', h('div', { class: 'study-subject-controls' }, subjectChoice, subject)), App.field('날짜 연결', mode), singleField, endField, manyField,
+        App.field('메모 색상', colorPicker), h('label', { class: 'check' }, automaticText, '글씨 색 자동 조정'), App.field('글씨 색상', textColorPicker),
+        h('label', { class: 'check' }, pin, '맨 위에 고정')],
       footer: [
         h('button', { class: 'btn ghost', type: 'button', onclick: () => m.close() }, '취소'),
         h('button', { class: 'btn primary', type: 'button', onclick: submit }, '저장'),
       ],
     });
+    m.el.addEventListener('input', () => { dirty = true; });
+    m.el.addEventListener('change', () => { dirty = true; });
     async function submit() {
       if (!title.value.trim() && !body.value.trim() && !photos.length) { App.toast('내용이나 사진을 넣어 주세요.'); body.focus(); return; }
       if (mode.value === 'one' && !noteDate.value || mode.value === 'range' && (!noteDate.value || !endDate.value || endDate.value < noteDate.value) || mode.value === 'many' && !selectedDates.size)
@@ -146,6 +164,7 @@ const Notes = (() => {
       const rec = { ...n, id: n.id || uid(), title: title.value.trim(), body: body.value.trim(), folderId: folder.value, subject: subject.value.trim(),
         date: ['one', 'range'].includes(mode.value) ? noteDate.value : '', dateEnd: mode.value === 'range' ? endDate.value : '',
         dates: mode.value === 'many' ? [...selectedDates].sort() : [], color: subjectColorMode === 'subject' && subject.value.trim() ? colorFor(subject.value.trim()) : color, subjectColorMode, pinned, createdAt: n.createdAt || Date.now(), updatedAt: Date.now(),
+        textColor: automaticText.checked ? '' : textColorPicker.value,
         images: photos.map(({ id, name, type }) => ({ id, name, type })) };
       try { for (const photo of photos.filter((item) => item.data)) await Store.putImg(imageKey(rec.id, photo.id), { data: photo.data, type: photo.type, name: photo.name }); }
       catch (_) { return App.toast('사진 저장에 실패했어요. 다시 시도해 주세요.'); }
@@ -153,6 +172,7 @@ const Notes = (() => {
       list.push(rec);
       save(list);
       for (const old of n.images || []) if (!photos.some((photo) => photo.id === old.id)) Store.delImg(imageKey(rec.id, old.id));
+      dirty = false;
       m.close();
       after();
       show(rec, after);
@@ -295,7 +315,7 @@ const Notes = (() => {
       } else list.forEach((n) => display.push({ n, target: grid }));
       display.forEach(({ n, target }) => {
         let touchDrag = null, ghost = null;
-        const card = h('div', { role: 'button', tabIndex: 0, draggable: !groupedMode, class: 'nt-card', 'data-note-id': n.id, style: { '--c': noteColor(n) },
+        const card = h('div', { role: 'button', tabIndex: 0, draggable: !groupedMode, class: 'nt-card', 'data-note-id': n.id, style: { '--c': noteColor(n), '--note-ink': textColor(n) },
         onclick: (e) => { if (Date.now() < suppressClickUntil || e.target.closest('.nt-delete')) return; show(n, redraw); },
         onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) show(n, redraw); },
         ondragstart: (e) => { if (groupedMode) return e.preventDefault(); dragId = n.id; e.dataTransfer.setData('text/plain', n.id); e.dataTransfer.effectAllowed = 'move'; },
@@ -437,7 +457,7 @@ const Notes = (() => {
     redraw();
   }
 
-  return { render, edit, show, noteColor, forDate: (ds) => active().filter((n) => n.date === ds || (n.date && n.dateEnd && n.date <= ds && ds <= n.dateEnd) || n.dates?.includes(ds)), openForDate: (ds, after) => edit({ date: ds }, after) };
+  return { render, edit, show, noteColor, textColor, forDate: (ds) => active().filter((n) => n.date === ds || (n.date && n.dateEnd && n.date <= ds && ds <= n.dateEnd) || n.dates?.includes(ds)), openForDate: (ds, after) => edit({ date: ds }, after) };
 })();
 
 App.registerView('notes', { label: '메모', icon: 'notes', render: Notes.render });

@@ -6,7 +6,7 @@ const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const todayStr = () => dateStr(new Date());
 const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const PALETTE = ['#4f8cff', '#35c27a', '#ff9f2e', '#ff6f91', '#a276ff', '#18bfd1', '#f2c230', '#ff7a59'];
-const CLASSHUB_VERSION = 'v2.13.0';
+const CLASSHUB_VERSION = 'v2.14.0';
 
 function colorFor(text) {
   const name = String(text || '').trim();
@@ -101,7 +101,7 @@ const App = (() => {
     });
   }
 
-  // 모달: { title, body, footer, wide, full, onClose }
+  // 모달: { title, body, footer, wide, full, beforeClose, onClose }
   function modal(opts) {
     const closeBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '닫기', onclick: () => api.close() }, '✕');
     const box = h('div', { class: 'modal' + (opts.wide ? ' wide' : '') + (opts.full ? ' full' : ''), role: 'dialog' },
@@ -111,12 +111,17 @@ const App = (() => {
     contextualHelp(box);
     const back = h('div', { class: 'modal-back' }, box);
     back.style.zIndex = 100 + modalStack.length * 10;
+    let closing = false;
     const api = {
       el: box,
       back,
-      close() {
+      async close() {
         const i = modalStack.indexOf(api);
-        if (i < 0) return;
+        if (i < 0 || closing) return;
+        closing = true;
+        try {
+          if (opts.beforeClose && await opts.beforeClose() === false) return;
+        } finally { closing = false; }
         modalStack.splice(i, 1);
         back.remove();
         if (!modalStack.length) document.body.classList.remove('modal-open');
@@ -196,15 +201,10 @@ const App = (() => {
     const notify = () => picks.forEach((fn) => fn(text.value.trim()));
     text.addEventListener('change', notify);
     const choose = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(text.value, (name) => { text.value = name; notify(); }) }, '과목 선택');
-    const official = h('button', { class: 'btn ghost', type: 'button', onclick: () => Curriculum2022.pick((row) => {
-      text.value = row.name;
-      Store.set('subjectCatalog', [...new Set([...Store.get('subjectCatalog', []), row.name])].sort((a, b) => a.localeCompare(b, 'ko')));
-      Store.set('hiddenSubjects', Store.get('hiddenSubjects', []).filter((name) => name !== row.name));
-      notify();
-    }) }, '공식 과목 찾기');
     return {
-      el: field(label, h('div', { class: 'subj subject-field-controls' }, choose, text, opts.managedOnly ? null : official)),
+      el: field(label, h('div', { class: 'subj subject-field-controls' }, choose, text)),
       value: () => text.value.trim(),
+      setValue: (name) => { text.value = name || ''; notify(); },
       onPick: (fn) => picks.push(fn),
     };
   }
@@ -395,6 +395,11 @@ const App = (() => {
 // 손가락을 떼지 않아도 안쪽 목록의 끝에서 바깥 화면으로 스크롤을 이어 간다.
 (() => {
   let gesture = null;
+  let momentumFrame = 0;
+  const stopMomentum = () => {
+    if (momentumFrame) cancelAnimationFrame(momentumFrame);
+    momentumFrame = 0;
+  };
   const scrollable = (start) => {
     for (let el = start instanceof Element ? start : start?.parentElement; el && el !== document.body; el = el.parentElement) {
       if (/auto|scroll|overlay/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) return el;
@@ -410,11 +415,16 @@ const App = (() => {
     }
     if (Math.abs(remaining) > .5 && !document.body.classList.contains('modal-open')) {
       const page = document.scrollingElement;
-      if (page) page.scrollTop += remaining;
-      else window.scrollBy(0, remaining);
+      if (page) {
+        const before = page.scrollTop;
+        page.scrollTop += remaining;
+        remaining -= page.scrollTop - before;
+      } else window.scrollBy(0, remaining);
     }
+    return Math.abs(delta - remaining) > .5;
   };
   document.addEventListener('wheel', (event) => {
+    stopMomentum();
     if (event.defaultPrevented || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX) ||
         !(event.target instanceof Element) || event.target.closest('.school-photo-scroll.zoomed')) return;
     const inner = scrollable(event.target);
@@ -426,26 +436,49 @@ const App = (() => {
     passRemainder(inner, delta);
   }, { passive: false });
   document.addEventListener('touchstart', (event) => {
+    stopMomentum();
     gesture = null;
     if (event.touches.length !== 1 || !(event.target instanceof Element) ||
         event.target.closest('canvas, .tt-scroll, .school-photo-scroll.zoomed, .ch-color-square, .ch-color-hue')) return;
     const inner = scrollable(event.target);
     if (!inner) return;
-    gesture = { inner, x: event.touches[0].clientX, y: event.touches[0].clientY };
+    gesture = { inner, x: event.touches[0].clientX, y: event.touches[0].clientY, time: performance.now(), speed: 0, lastMove: 0 };
   }, { passive: true });
   document.addEventListener('touchmove', (event) => {
     if (event.defaultPrevented || !gesture || event.touches.length !== 1 || !gesture.inner.isConnected ||
         event.target.closest?.('.set-preview-tile.dragging, .home-card.dragging')) return;
     const touch = event.touches[0];
     const dx = touch.clientX - gesture.x, dy = gesture.y - touch.clientY;
+    const now = performance.now();
+    const elapsed = Math.max(8, Math.min(64, now - gesture.time));
+    gesture.time = now;
     gesture.x = touch.clientX; gesture.y = touch.clientY;
     if (Math.abs(dy) < 1 || Math.abs(dy) <= Math.abs(dx)) return;
     if (!event.cancelable) return;
     event.preventDefault();
+    const speed = Math.max(-6, Math.min(6, dy / elapsed));
+    gesture.speed = gesture.lastMove ? gesture.speed * .35 + speed * .65 : speed;
+    gesture.lastMove = now;
     passRemainder(gesture.inner, dy);
   }, { passive: false });
-  document.addEventListener('touchend', (event) => { if (!event.touches.length) gesture = null; }, { passive: true });
-  document.addEventListener('touchcancel', () => { gesture = null; }, { passive: true });
+  document.addEventListener('touchend', (event) => {
+    if (event.touches.length || !gesture) return;
+    const { inner, lastMove } = gesture;
+    let speed = gesture.speed;
+    gesture = null;
+    if (performance.now() - lastMove > 80 || Math.abs(speed) < .35) return;
+    let previous = 0;
+    const glide = (now) => {
+      if (!inner.isConnected || document.hidden) { momentumFrame = 0; return; }
+      const elapsed = Math.min(34, Math.max(1, now - (previous || now - 16)));
+      previous = now;
+      const moved = passRemainder(inner, speed * elapsed);
+      speed *= Math.exp(-elapsed / 520);
+      momentumFrame = moved && Math.abs(speed) > .06 ? requestAnimationFrame(glide) : 0;
+    };
+    momentumFrame = requestAnimationFrame(glide);
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { gesture = null; stopMomentum(); }, { passive: true });
 })();
 
 // 주요 선택 동작마다 같은 계열의 짧은 효과음을 낸다.
