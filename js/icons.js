@@ -81,21 +81,36 @@ const DrawTools = (() => {
     glyph.innerHTML = paths[name] || '';
     return glyph;
   }
-  function penPreview(colorInput, sizeInput, eraserInput, opacityInput, isEraser = () => false) {
-    const label = h('b', null, '미리보기');
-    const canvas = h('canvas', { width: 520, height: 90, 'aria-label': '펜 굵기와 불투명도 미리보기' });
+  function rangeNumber(label, input) {
+    const number = h('input', { type: 'number', min: input.min, max: input.max, step: input.step || 1, value: input.value, 'aria-label': `${label} 숫자 입력` });
+    input.addEventListener('input', () => { number.value = input.value; });
+    const update = () => {
+      const value = Number(number.value);
+      if (!Number.isFinite(value)) return;
+      input.value = String(Math.max(Number(input.min), Math.min(Number(input.max), value)));
+      number.value = input.value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    number.addEventListener('change', update);
+    return h('label', { class: 'creative-color-label draw-range-number' }, label, h('span', { class: 'draw-range-pair' }, input, number));
+  }
+  function penPreview(colorInput, sizeInput, eraserInput, opacityInput) {
+    const penCanvas = h('canvas', { width: 520, height: 90, 'aria-label': '펜 미리보기' });
+    const eraserCanvas = h('canvas', { width: 520, height: 90, 'aria-label': '지우개 미리보기' });
     const draw = () => {
-      const ctx = canvas.getContext('2d'), eraser = isEraser();
-      const activeSize = eraser ? eraserInput : sizeInput;
-      ctx.fillStyle = eraser ? '#b8c4d7' : '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.beginPath(); ctx.moveTo(36, 45); ctx.lineTo(484, 45);
-      ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3, Math.min(52, Number(activeSize.value) / Number(activeSize.max || 100) * 52));
-      ctx.strokeStyle = eraser ? '#fff' : colorInput.value;
-      ctx.globalAlpha = eraser ? 1 : Number(opacityInput.value) / 100; ctx.stroke(); ctx.globalAlpha = 1;
+      for (const [canvas, size, eraser] of [[penCanvas, sizeInput, false], [eraserCanvas, eraserInput, true]]) {
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = eraser ? '#b8c4d7' : '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.beginPath(); ctx.moveTo(36, 45); ctx.lineTo(484, 45);
+        ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3, Math.min(52, Number(size.value) * .5));
+        ctx.strokeStyle = eraser ? '#fff' : colorInput.value;
+        ctx.globalAlpha = eraser ? 1 : Number(opacityInput.value) / 100; ctx.stroke(); ctx.globalAlpha = 1;
+      }
     };
     [colorInput, sizeInput, eraserInput, opacityInput].forEach((input) => input.addEventListener('input', draw));
     draw();
-    return { el: h('div', { class: 'draw-pen-preview' }, label, canvas), draw };
+    return { el: h('div', { class: 'draw-pen-preview' }, h('b', null, '미리보기'),
+      h('span', null, '펜'), penCanvas, h('span', null, '지우개'), eraserCanvas), draw };
   }
   function penIcon(color) {
     const glyph = sv('svg', { viewBox: '0 0 24 24', class: 'draw-action-icon draw-pen-icon', 'aria-hidden': 'true' },
@@ -106,11 +121,30 @@ const DrawTools = (() => {
   function canvasSettings(width, height, background, apply) {
     const copy = (source) => h('input', { type: source.type, min: source.min, max: source.max, step: source.step, value: source.value });
     const nextWidth = copy(width), nextHeight = copy(height);
+    const widthSlider = h('input', { type: 'range', min: width.min || 400, max: width.max || 4000, step: width.step || 100, value: width.value, 'aria-label': '캔버스 너비 조절' });
+    const heightSlider = h('input', { type: 'range', min: height.min || 300, max: height.max || 4000, step: height.step || 100, value: height.value, 'aria-label': '캔버스 높이 조절' });
     // Color inputs are enhanced to text controls by h(); cloning their current type loses the picker.
     const nextBackground = h('input', { type: 'color', value: background.value, 'aria-label': '보드 색 선택' });
+    const previewPaper = h('div', { class: 'draw-canvas-preview-paper' });
+    const previewText = h('span', null);
+    const updatePreview = () => {
+      const w = Math.max(1, Number(nextWidth.value) || 1), hgt = Math.max(1, Number(nextHeight.value) || 1);
+      const factor = Math.min(160 / w, 92 / hgt);
+      previewPaper.style.width = `${Math.max(12, Math.round(w * factor))}px`;
+      previewPaper.style.height = `${Math.max(12, Math.round(hgt * factor))}px`;
+      previewPaper.style.backgroundColor = nextBackground.value;
+      previewText.textContent = `${w} × ${hgt} · ${Math.round(w / hgt * 100) / 100}:1`;
+    };
+    for (const [slider, number] of [[widthSlider, nextWidth], [heightSlider, nextHeight]]) {
+      slider.addEventListener('input', () => { number.value = slider.value; updatePreview(); });
+      number.addEventListener('input', () => { slider.value = number.value; updatePreview(); });
+    }
+    nextBackground.addEventListener('input', updatePreview);
+    updatePreview();
     const dialog = App.modal({ title: '캔버스 설정', body: h('div', { class: 'draw-canvas-settings' },
-      App.field('너비', nextWidth), App.field('높이', nextHeight),
-      h('label', { class: 'field draw-board-color-field' }, h('span', { class: 'field-label' }, '보드 색'), nextBackground)),
+      App.field('너비', h('div', { class: 'draw-canvas-size-pair' }, widthSlider, nextWidth)), App.field('높이', h('div', { class: 'draw-canvas-size-pair' }, heightSlider, nextHeight)),
+      h('label', { class: 'field draw-board-color-field' }, h('span', { class: 'field-label' }, '보드 색'), nextBackground),
+      h('div', { class: 'draw-canvas-preview' }, previewPaper, previewText)),
       footer: [h('button', { class: 'btn primary', type: 'button', onclick: () => {
         width.value = nextWidth.value; height.value = nextHeight.value; background.value = nextBackground.value;
         background.dispatchEvent(new Event('input', { bubbles: true }));
@@ -332,5 +366,5 @@ const DrawTools = (() => {
       symmetry() { return symmetryOn ? { x: canvas.width * Number(axisX.value) / 100, y: canvas.height * Number(axisY.value) / 100, angle: Number(symmetryAngle.value) * Math.PI / 180, fold: Number(fold.value) } : null; },
       rulerOn: () => rulerOn };
   }
-  return { button, labels, shapePicker, shapeSettings, openSettings, actionIcon, penIcon, penPreview, canvasSettings, starPath, smoothPath, liveSegment, floodFill, selectionFrame, zoomControls, drawWithSymmetry, guideControls };
+  return { button, labels, shapePicker, shapeSettings, openSettings, actionIcon, penIcon, rangeNumber, penPreview, canvasSettings, starPath, smoothPath, liveSegment, floodFill, selectionFrame, zoomControls, drawWithSymmetry, guideControls };
 })();

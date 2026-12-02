@@ -361,8 +361,8 @@ const PdfCapture = (() => {
       selection = null; selectedPatch = null; frame.hide(); undone.length = 0; redraw();
     };
     const colorField = h('label', { class: 'creative-color-label' }, '펜 색', color);
-    const sizeField = h('label', { class: 'size' }, '크기', size);
-    const eraserSizeField = h('label', { class: 'size' }, '지우개 굵기', eraserSize);
+    const sizeField = DrawTools.rangeNumber('펜 굵기', size);
+    const eraserSizeField = DrawTools.rangeNumber('지우개 굵기', eraserSize);
     const opacityField = h('label', { class: 'creative-color-label' }, '불투명도', opacity);
     const fillField = h('label', { class: 'creative-shape-fill' }, shapeFill, '도형 채우기');
     const fillColorField = h('label', { class: 'creative-color-label draw-fill-color' }, '채울 색', shapeFillColor);
@@ -420,7 +420,7 @@ const PdfCapture = (() => {
     };
     const pageBar = h('div', { class: 'creative-page-bar' },
       h('button', { class: 'btn', type: 'button', 'aria-label': '이전 페이지', onclick: () => restorePage(pageIndex - 1) }, '‹'),
-      h('label', null, '페이지', pageNumber, pageCount),
+      h('label', null, h('span', { class: 'creative-page-label' }, '페이지'), pageNumber, pageCount),
       h('button', { class: 'btn', type: 'button', 'aria-label': '다음 페이지', onclick: () => restorePage(pageIndex + 1) }, '›'),
       h('button', { class: 'btn primary', type: 'button', onclick: () => {
         snapshotPage();
@@ -434,7 +434,7 @@ const PdfCapture = (() => {
       h('span', { class: 'draw-compact-glyph' }, glyph), h('span', { class: 'draw-compact-label' }, label));
     const compactToolbar = h('div', { class: 'draw-compact-toolbar' });
     compactShapeButton = small('도형', shapePicker.main.firstChild.firstChild.cloneNode(true), () => DrawTools.openSettings('도형', DrawTools.shapeSettings(shapePicker, compactShapeButton, fillField, fillColorField)));
-    const penPreview = DrawTools.penPreview(color, size, eraserSize, opacity, () => tool.name === 'eraser');
+    const penPreview = DrawTools.penPreview(color, size, eraserSize, opacity);
     const penColorButton = small('펜 설정', DrawTools.penIcon(color.value), () => {
       penPreview.draw(); DrawTools.openSettings('펜 설정', [colorField, quickField, sizeField, eraserSizeField, opacityField, penPreview.el], true);
     });
@@ -459,7 +459,8 @@ const PdfCapture = (() => {
       const full = m.el.classList.toggle('ed-fullscreen');
       fullButton.textContent = full ? '⤡ 전체보기 닫기' : '⤢ 전체보기';
     } }, '⤢ 전체보기');
-    const canvasFooter = h('div', { class: 'creative-canvas-footer' }, pageBar, fullButton);
+    compactToolbar.append(fullButton);
+    const canvasFooter = h('div', { class: 'creative-canvas-footer' }, pageBar);
 
     const m = App.modal({
       title: rec.id ? '오답 편집' : '오답 정리하기',

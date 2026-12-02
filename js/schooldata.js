@@ -401,6 +401,11 @@ const SchoolData = (() => {
       } else if (zoom > 1) pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop };
     });
     scroller.addEventListener('pointermove', (event) => {
+      const bounds = scroller.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+        if (event.pointerType === 'mouse' && pan?.id === event.pointerId) pan = null;
+        return;
+      }
       if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (pinch && touches.size >= 2) {
         const [a, b] = twoTouches();

@@ -1668,7 +1668,7 @@ input[type='date']::-webkit-calendar-picker-indicator, input[type='time']::-webk
 .has-floor-image .school-grid-fallback { display: none; }
 .school-photo-start { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
 .school-photo-start .hint { flex-basis: 100%; margin: 0; }
-.school-photo-scroll { overflow: auto; max-height: min(72vh, 760px); background: #e7ebf1; border-radius: 12px; margin-top: 12px; overscroll-behavior: auto; }
+.school-photo-scroll { overflow: auto; height: min(65vh, 620px); background: #e7ebf1; border-radius: 12px; margin-top: 12px; overscroll-behavior: auto; }
 .school-photo-floor .school-photo-scroll svg { width: 100%; max-height: none; height: auto; margin: 0; border: 0; border-radius: 0; }
 .school-photo-marker { cursor: pointer; filter: drop-shadow(0 2px 3px #26344680); }
 .school-photo-marker:hover { filter: drop-shadow(0 2px 5px #263446bd); }
@@ -2516,12 +2516,15 @@ input[type='checkbox']:checked::after { content: none; }
   }
 }
 .cal-head-week .cal-date-controls { width: 280px; max-width: 100%; grid-template-columns: 34px minmax(0, 1fr) 34px; }
+.cal-week-date-compact { display: none; }
 .cal-head-day .cal-date-controls { width: 250px; max-width: 100%; grid-template-columns: 34px minmax(0, 1fr) 34px; }
 .cal-head-day .cal-date-controls > .cal-label { width: 100%; min-width: 0; }
 @media (max-width: 640px) {
   .topbar { padding-left: 10px; padding-right: 10px; }
   .topbar .tabs { margin-left: 0; margin-right: 0; }
   .cal-head-week .cal-date-controls { width: min(100%, 260px); grid-template-columns: 30px minmax(0, 1fr) 30px; }
+  .cal-head-week .cal-date-controls .cal-week-date-full { display: none; }
+  .cal-head-week .cal-date-controls .cal-week-date-compact { display: inline; white-space: nowrap; }
   .cal-head-day .cal-date-controls { width: min(220px, calc(100vw - 70px)); max-width: none; grid-template-columns: 30px minmax(0, 1fr) 30px; }
   .cal-head-day .cal-date-controls > .cal-label { max-width: none; overflow: hidden; text-overflow: ellipsis; }
   .topbar .nav-layout.phone .nav-row a { grid-template-columns: 1fr; justify-items: center; width: 100%; min-height: 38px; padding: 4px; }
@@ -2545,7 +2548,7 @@ input[type='checkbox']:checked::after { content: none; }
   .ch-select-list, .ch-time-list, .subject-choice-list, .gr-expanded-chart,
   .gr-bars, .sch-list, .school-calendar-list, .subject-official-results,
   .subject-visibility-list, .gr-select-options { touch-action: auto; }
-  .tt-wrap > .tt-scroll { touch-action: none; }
+  .tt-wrap > .tt-scroll { touch-action: pan-x pan-y; }
 }
 
 /* Share unused space between the visible home tabs; keep scrolling once they no longer fit. */
@@ -2555,10 +2558,11 @@ input[type='checkbox']:checked::after { content: none; }
 
 .side-date-controls > .btn { display: grid; place-items: center; line-height: 0; }
 .side-date-controls > .btn svg { display: block; width: 15px; height: 15px; }
-.creative-page-bar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.creative-page-bar { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 6px; margin: 10px 0; min-width: 0; }
 .creative-page-bar label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
-.creative-page-bar input { width: 64px; min-width: 64px; text-align: center; }
-.creative-page-bar .btn { min-width: 38px; padding-inline: 9px; }
+.creative-page-bar input { width: 42px; min-width: 42px; text-align: center; padding-inline: 3px; }
+.creative-page-bar .btn { min-width: 34px; padding-inline: 6px; }
+.draw-compact-toolbar > .creative-full-button { flex: 0 0 auto; margin-left: auto; min-height: 36px; padding: 5px 8px; font-size: .82rem; line-height: 1; white-space: nowrap; }
 .creative-fullscreen { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; padding: 8px; background: #eef2f8; }
 .creative-fullscreen .creative-wrap { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; scrollbar-gutter: auto; }
 @media (max-width: 640px) { .creative-wrap { scrollbar-gutter: auto; padding: 8px; } }
@@ -2574,8 +2578,10 @@ input[type='checkbox']:checked::after { content: none; }
 }
 
 /* The canvas controls stay below the page in normal mode and become a compact strip in full view. */
-.creative-canvas-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.creative-canvas-footer { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .creative-canvas-footer .creative-page-bar { margin: 0; }
+.creative-page-bar input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+.creative-page-bar input[type='number']::-webkit-inner-spin-button, .creative-page-bar input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .draw-legacy-tools { display: none !important; }
 .draw-compact-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
 .creative-fullscreen .creative-tools { display: none; }
@@ -2609,7 +2615,15 @@ input[type='checkbox']:checked::after { content: none; }
 .draw-settings-dialog .creative-color-label, .draw-settings-dialog .size { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; }
 .draw-settings-dialog input[type="range"] { width: 100%; min-width: 0; }
 .draw-settings-dialog input[type="range"] { width: min(50%, 220px); min-width: 110px; justify-self: start; }
+.draw-range-pair, .draw-canvas-size-pair { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.draw-range-pair input[type="range"], .draw-canvas-size-pair input[type="range"] { flex: 0 1 220px; width: min(48vw, 220px); min-width: 85px; }
+.draw-range-pair input[type="number"] { width: 66px; min-width: 66px; }
+.draw-canvas-size-pair input[type="number"] { width: 86px; min-width: 86px; }
+.draw-canvas-preview { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 110px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #eef2f8; }
+.draw-canvas-preview-paper { flex: none; border: 1px solid #aebbd0; box-shadow: 0 4px 10px #263b6030; }
+.draw-canvas-preview > span { font-size: .83rem; font-weight: 700; color: var(--muted); }
 .creative-fullscreen .draw-compact-toolbar > *, .modal.ed-fullscreen .draw-compact-toolbar > * { flex: 1 1 40px; }
+.creative-fullscreen .draw-compact-toolbar > .creative-full-button, .modal.ed-fullscreen .draw-compact-toolbar > .creative-full-button { flex: 0 0 auto; }
 .creative-fullscreen .draw-compact-toolbar > .draw-compact-zoom, .modal.ed-fullscreen .draw-compact-toolbar > .draw-compact-zoom { flex: 2 1 125px; justify-content: center; }
 .draw-shape-choices .draw-tool.on { background: #e8f1ff; border-color: #91b8ef; color: #235da7; box-shadow: inset 0 0 0 1px #c8dcfa; }
 .draw-shape-fill-row { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
@@ -2632,6 +2646,8 @@ input[type='checkbox']:checked::after { content: none; }
 .draw-guide-row .draw-guide-reset { display: inline-flex; align-items: center; justify-content: center; width: 36px; min-width: 36px; height: 36px; padding: 5px; }
 @media (max-width: 560px) { .draw-guide-row { grid-template-columns: 70px minmax(0, 1fr); gap: 7px; padding: 7px; } .draw-guide-row > .btn { width: 70px; } .draw-canvas-settings { grid-template-columns: 1fr; } .draw-canvas-settings .field:last-child { grid-column: auto; } }
 .nt-card { color: var(--note-ink, var(--navy)); }
+.day-layout .day-side { touch-action: pan-y; }
+@media (pointer: coarse) { .day-layout .day-side, .day-layout .day-side .wk-scroll { touch-action: pan-y; } }
 .nt-card small { color: color-mix(in srgb, var(--note-ink, var(--navy)) 75%, transparent); }
 .nt-card .badge { color: var(--note-ink, var(--navy)); background: color-mix(in srgb, var(--note-ink, var(--navy)) 14%, transparent); }
 .home-note-modal .btn { background: var(--c); color: var(--note-ink, var(--navy)); }
@@ -2679,3 +2695,27 @@ input[type='checkbox']:checked::after { content: none; }
   }
   .view-home .side-box.bookmarks-stacked .side-date-controls h3 { width: auto; min-width: 0; }
 }
+
+/* Drawing and touch controls. */
+@media (max-width: 640px) {
+  .draw-compact-toolbar .draw-tool > span:last-child, .draw-compact-toolbar .draw-compact-label { display: none; }
+  .draw-compact-toolbar .draw-tool, .draw-compact-toolbar .draw-compact-btn { min-width: 36px; padding: 5px; }
+  .creative-page-bar { gap: 4px; width: 100%; }
+  .creative-page-bar .creative-page-label { display: none; }
+  .creative-page-bar label { gap: 3px; }
+  .creative-page-bar .btn:last-child { white-space: nowrap; }
+  .school-photo-scroll { height: min(55dvh, 480px); }
+  .cal-head-month .cal-date-controls > .ym select { box-sizing: border-box; padding-left: 8px; padding-right: 26px; background-position: right 7px center; }
+  .cal-head-month .cal-date-controls > .ym select:first-child { min-width: 84px; }
+  .cal-head-month .cal-date-controls > .ym select:last-child { min-width: 62px; }
+}
+@media (pointer: coarse) {
+  .day-layout .day-side, .day-layout .day-side .wk-scroll { touch-action: pan-y; }
+}
+.exam-time-open { justify-self: start; }
+.exam-time-list { display: grid; align-content: start; gap: 8px; min-height: 270px; max-height: min(48vh, 450px); overflow-y: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #f7f9ff; }
+.exam-time-entry { display: grid; grid-template-columns: minmax(85px, .8fr) repeat(3, minmax(100px, 1fr)) 36px; align-items: end; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.exam-time-entry .field { min-width: 0; margin-bottom: 0; }
+.exam-time-entry .field input, .exam-time-entry .field select { width: 100%; min-width: 0; }
+.exam-time-entry > .btn { min-width: 36px; height: 40px; padding: 0; }
+@media (max-width: 640px) { .exam-time-entry { grid-template-columns: repeat(2, minmax(0, 1fr)) 36px; } .exam-time-entry .field:nth-child(3) { grid-column: 1; } .exam-time-entry .field:nth-child(4) { grid-column: 2; } .exam-time-entry > .btn { grid-column: 3; grid-row: 1; } }

@@ -1,4 +1,4 @@
-const CACHE = 'classhub-static-v2.14.0';
+const CACHE = 'classhub-static-v2.15.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './assets/logo.svg', './assets/logo.png', './assets/logo-tap.wav', './assets/easter-fall.wav', './lib/pdf.min.js', './lib/pdf.worker.min.js',

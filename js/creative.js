@@ -189,7 +189,7 @@ const Creative = (() => {
     };
     const pageBar = h('div', { class: 'creative-page-bar' },
       h('button', { class: 'btn', type: 'button', 'aria-label': '이전 페이지', onclick: () => restorePage(pageIndex - 1) }, '‹'),
-      h('label', null, '페이지', pageNumber, pageCount),
+      h('label', null, h('span', { class: 'creative-page-label' }, '페이지'), pageNumber, pageCount),
       h('button', { class: 'btn', type: 'button', 'aria-label': '다음 페이지', onclick: () => restorePage(pageIndex + 1) }, '›'),
       h('button', { class: 'btn primary', type: 'button', onclick: () => {
         snapshotPage(); pages.push({ strokes: [], background: background.value, pixelWidth: canvas.width, pixelHeight: canvas.height });
@@ -222,8 +222,8 @@ const Creative = (() => {
       fullButton.textContent = full ? '⤡ 전체보기 닫기' : '⤢ 전체보기';
     } }, '⤢ 전체보기');
     const colorField = h('label', { class: 'creative-color-label' }, '펜 색', color);
-    const sizeField = h('label', { class: 'creative-color-label' }, '굵기', size);
-    const eraserSizeField = h('label', { class: 'creative-color-label' }, '지우개 굵기', eraserSize);
+    const sizeField = DrawTools.rangeNumber('펜 굵기', size);
+    const eraserSizeField = DrawTools.rangeNumber('지우개 굵기', eraserSize);
     const fillField = h('label', { class: 'creative-shape-fill' }, shapeFill, '도형 채우기');
     const fillColorField = h('label', { class: 'creative-color-label draw-fill-color' }, '채울 색', shapeFillColor);
     const opacityField = h('label', { class: 'creative-color-label' }, '불투명도', opacity);
@@ -247,7 +247,7 @@ const Creative = (() => {
     const compactToolbar = h('div', { class: 'draw-compact-toolbar' });
     const compactZoomSlot = h('div', { class: 'draw-compact-zoom' });
     compactShapeButton = small('도형', shapePicker.main.firstChild.firstChild.cloneNode(true), shapeOptions);
-    const penPreview = DrawTools.penPreview(color, size, eraserSize, opacity, () => mode === '지우개');
+    const penPreview = DrawTools.penPreview(color, size, eraserSize, opacity);
     const penColorButton = small('펜 설정', DrawTools.penIcon(color.value), () => {
       penPreview.draw(); DrawTools.openSettings('펜 설정', [colorField, sizeField, eraserSizeField, opacityField, penPreview.el], true);
     });
@@ -261,10 +261,12 @@ const Creative = (() => {
       small('캔버스 설정', DrawTools.actionIcon('canvas'), () => DrawTools.canvasSettings(boardWidth, boardHeight, background, resizeBoard)), compactZoomSlot,
       small('되돌리기', '↶', () => undo.click()), small('다시 실행', '↷', () => redo.click()),
       small('모두 지우기', DrawTools.actionIcon('trash'), () => clear.click()),
-      small('PNG 받기', DrawTools.actionIcon('folder'), () => download.click()),
-      key.startsWith('study-') ? null : small('그림 저장', DrawTools.actionIcon('save'), () => save()));
+      small('PNG 받기', DrawTools.actionIcon('folder'), () => download.click()));
+    if (!key.startsWith('study-')) compactToolbar.append(small('그림 저장', DrawTools.actionIcon('save'), () => save()));
     compactZoomSlot.append(zoom);
-    root.append(normalTools, compactToolbar, wrap, h('div', { class: 'creative-canvas-footer' }, pageBar, fullButton));
+    compactToolbar.append(fullButton);
+    root.append(normalTools, compactToolbar, wrap,
+      h('div', { class: 'creative-canvas-footer' }, pageBar));
     background.addEventListener('input', () => { invalidateFill(); draw(); });
     load();
     return { save };

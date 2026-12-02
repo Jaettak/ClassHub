@@ -6,7 +6,7 @@ const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const todayStr = () => dateStr(new Date());
 const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const PALETTE = ['#4f8cff', '#35c27a', '#ff9f2e', '#ff6f91', '#a276ff', '#18bfd1', '#f2c230', '#ff7a59'];
-const CLASSHUB_VERSION = 'v2.14.0';
+const CLASSHUB_VERSION = 'v2.15.0';
 
 function colorFor(text) {
   const name = String(text || '').trim();
@@ -392,7 +392,7 @@ const App = (() => {
   return api;
 })();
 
-// 손가락을 떼지 않아도 안쪽 목록의 끝에서 바깥 화면으로 스크롤을 이어 간다.
+// 손가락을 대고 움직이는 동안에만 안쪽 목록의 끝에서 바깥 화면으로 이어 간다.
 (() => {
   let gesture = null;
   let momentumFrame = 0;
@@ -422,6 +422,11 @@ const App = (() => {
       } else window.scrollBy(0, remaining);
     }
     return Math.abs(delta - remaining) > .5;
+  };
+  const scrollInnerOnly = (inner, delta) => {
+    const before = inner.scrollTop;
+    inner.scrollTop = Math.max(0, Math.min(inner.scrollHeight - inner.clientHeight, before + delta));
+    return Math.abs(inner.scrollTop - before) > .5;
   };
   document.addEventListener('wheel', (event) => {
     stopMomentum();
@@ -472,7 +477,7 @@ const App = (() => {
       if (!inner.isConnected || document.hidden) { momentumFrame = 0; return; }
       const elapsed = Math.min(34, Math.max(1, now - (previous || now - 16)));
       previous = now;
-      const moved = passRemainder(inner, speed * elapsed);
+      const moved = scrollInnerOnly(inner, speed * elapsed);
       speed *= Math.exp(-elapsed / 520);
       momentumFrame = moved && Math.abs(speed) > .06 ? requestAnimationFrame(glide) : 0;
     };

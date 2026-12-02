@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
-const start = source.indexOf('// 손가락을 떼지 않아도');
+const start = source.indexOf('// 손가락을 대고 움직이는 동안에만');
 const end = source.indexOf('// 주요 선택 동작마다', start);
 assert(start >= 0 && end > start);
 
@@ -68,7 +68,8 @@ for (let i = 0; i < 200 && frames.size; i++) {
   frames.clear();
   pending.forEach((callback) => callback(clock));
 }
-assert(page.scrollTop > 200, 'momentum should carry the swipe into the page');
+assert.equal(page.scrollTop, 10, 'released-finger momentum must not reach the outer page');
+assert.equal(inner.scrollTop, 100, 'momentum should stop at the inner edge');
 assert.equal(frames.size, 0, 'momentum should eventually stop');
 const pageAfterForward = page.scrollTop;
 handlers.wheel({ target: inner, deltaY: -150, deltaX: 0, deltaMode: 0, ctrlKey: false,

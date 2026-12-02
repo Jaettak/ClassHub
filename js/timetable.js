@@ -260,7 +260,7 @@ const Timetable = (() => {
       const table = scroller.querySelector('table');
       table.style.zoom = tableScale;
       if (!matchMedia('(pointer: coarse)').matches) return;
-      let pan = null, pinch = null;
+      let pinch = null;
       const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       scroller.addEventListener('touchstart', (event) => {
         if (event.touches.length === 2) {
@@ -269,10 +269,6 @@ const Timetable = (() => {
           pinch = { distance: distance(a, b), scale: tableScale,
             x: (a.clientX + b.clientX) / 2 - rect.left,
             contentX: scroller.scrollLeft + (a.clientX + b.clientX) / 2 - rect.left };
-          pan = null;
-        } else if (event.touches.length === 1) {
-          pan = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-          pinch = null;
         }
       }, { passive: true });
       scroller.addEventListener('touchmove', (event) => {
@@ -284,21 +280,12 @@ const Timetable = (() => {
           tableScale = next;
           table.style.zoom = next;
           scroller.scrollLeft = pinch.contentX * next / pinch.scale - pinch.x;
-        } else if (event.touches.length === 1 && pan) {
-          const touch = event.touches[0];
-          const dx = pan.x - touch.clientX, dy = pan.y - touch.clientY;
-          pan = { x: touch.clientX, y: touch.clientY };
-          if (Math.abs(dx) + Math.abs(dy) < 1) return;
-          event.preventDefault();
-          scroller.scrollLeft += dx;
-          window.scrollBy(0, dy);
         }
       }, { passive: false });
       scroller.addEventListener('touchend', (event) => {
-        pinch = null;
-        pan = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+        if (event.touches.length < 2) pinch = null;
       }, { passive: true });
-      scroller.addEventListener('touchcancel', () => { pan = pinch = null; }, { passive: true });
+      scroller.addEventListener('touchcancel', () => { pinch = null; }, { passive: true });
     }
     const editButton = h('button', { class: 'btn ghost', type: 'button', 'aria-pressed': 'false', onclick: () => {
       editing = !editing;

@@ -135,6 +135,54 @@ const Calendar = (() => {
     const syncSingle = () => { endField.hidden = single.checked; if (single.checked) { end.value = start.value; drawDays(); } };
     const daysBox = h('div', { class: 'exam-days' });
     const dateRows = new Map();
+    const timeTemplates = new Map();
+    const openTimeTemplates = () => {
+      const configured = new Map(timeTemplates);
+      for (const rows of dateRows.values()) for (const row of rows) {
+        const period = Number(row.period.value);
+        if (!configured.has(period)) configured.set(period, { period, arrival: row.arrival.value, start: row.begin.value, end: row.finish.value });
+      }
+      const list = h('div', { class: 'exam-time-list' });
+      const entries = [];
+      const addTimeRow = (value = {}) => {
+        const period = h('select', { 'aria-label': '시험 교시' }, Array.from({ length: 14 }, (_, i) => h('option', { value: i + 1, selected: Number(value.period) === i + 1 }, `${i + 1}교시`)));
+        const slot = Store.get('timetable', {})?.periodTimes?.[Number(value.period || 1) - 1] || {};
+        const arrival = h('input', { type: 'time', value: validExamTime(value.arrival || ''), 'aria-label': '입실 시간' });
+        const begin = h('input', { type: 'time', value: validExamTime(value.start || slot.start || ''), 'aria-label': '시작 시간' });
+        const finish = h('input', { type: 'time', value: validExamTime(value.end || slot.end || ''), 'aria-label': '종료 시간' });
+        const line = h('div', { class: 'exam-time-entry' }, App.field('교시', period), App.field('입실', arrival),
+          App.field('시작', begin), App.field('종료', finish),
+          h('button', { class: 'btn ghost', type: 'button', 'aria-label': '이 교시 설정 삭제', onclick: () => { line.remove(); entries.splice(entries.findIndex((item) => item.line === line), 1); } }, '×'));
+        entries.push({ line, period, arrival, begin, finish });
+        list.append(line);
+      };
+      [...configured.values()].sort((a, b) => a.period - b.period).forEach(addTimeRow);
+      if (!entries.length) addTimeRow({ period: 1 });
+      const dialog = App.modal({ title: '교시별 시험 시간 설정', wide: true,
+        body: [h('p', { class: 'hint' }, '교시마다 시간을 정하면 그 교시가 있는 모든 시험일에 적용돼요.'), list,
+          h('button', { class: 'btn', type: 'button', onclick: () => addTimeRow({ period: Array.from({ length: 14 }, (_, i) => i + 1).find((period) => !entries.some((item) => Number(item.period.value) === period)) || 1 }) }, '＋ 교시')],
+        footer: [h('button', { class: 'btn ghost', type: 'button', onclick: () => dialog.close() }, '취소'),
+          h('button', { class: 'btn primary', type: 'button', onclick: () => {
+            const next = new Map();
+            for (const row of entries) {
+              const period = Number(row.period.value), arrival = row.arrival.value, start = row.begin.value, end = row.finish.value;
+              if (next.has(period)) return App.toast('같은 교시가 두 번 있어요.');
+              if (!start || !end || end <= start || arrival && arrival > start) return App.toast(`${period}교시 시간을 확인해 주세요.`);
+              next.set(period, { period, arrival, start, end });
+            }
+            timeTemplates.clear(); next.forEach((value, period) => timeTemplates.set(period, value));
+            for (const [ds, rows] of dateRows) {
+              for (const row of rows) {
+                const value = next.get(Number(row.period.value));
+                if (value) { row.arrival.value = value.arrival; row.begin.value = value.start; row.finish.value = value.end; }
+              }
+              for (const [period, value] of next) {
+                if (!configured.has(period) && !rows.some((row) => Number(row.period.value) === period)) addRow(ds, { ...value, subject: '' });
+              }
+            }
+            dialog.close();
+          } }, '모든 시험일에 적용')] });
+    };
     const addRow = (ds, row = {}) => {
       const period = h('input', { type: 'number', min: 1, max: 14, value: row.period || dateRows.get(ds).length + 1, 'aria-label': '교시' });
       const subject = h('input', { type: 'text', value: row.subject || '', placeholder: '과목', maxLength: 40, 'aria-label': '시험 과목' });
@@ -142,10 +190,11 @@ const Calendar = (() => {
         h('button', { class: 'btn ghost', type: 'button', 'aria-label': '시험 과목 선택', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; }, { includeSelfStudy: true }) }, '선택'));
       const room = h('input', { type: 'text', value: row.room || '', placeholder: '교실', maxLength: 40, 'aria-label': '교실' });
       const slot = Store.get('timetable', {})?.periodTimes?.[Number(period.value) - 1] || {};
-      const time = validExamTime(row.start || slot.start || ''), endTime = validExamTime(row.end || slot.end || '');
+      const template = timeTemplates.get(Number(period.value));
+      const time = validExamTime(row.start ?? template?.start ?? slot.start ?? ''), endTime = validExamTime(row.end ?? template?.end ?? slot.end ?? '');
       const begin = h('input', { type: 'time', value: time, 'aria-label': '시작 시간' });
       const finish = h('input', { type: 'time', value: endTime, 'aria-label': '끝 시간' });
-      const arrival = h('input', { type: 'time', value: validExamTime(row.arrival || ''), 'aria-label': '입실 시간' });
+      const arrival = h('input', { type: 'time', value: validExamTime(row.arrival ?? template?.arrival ?? ''), 'aria-label': '입실 시간' });
       const line = h('div', { class: 'exam-subject-row' }, period, subjectChoice, room,
         h('label', { class: 'exam-time-field' }, h('span', null, '입실'), arrival),
         h('label', { class: 'exam-time-field' }, h('span', null, '시작'), begin),
@@ -177,6 +226,7 @@ const Calendar = (() => {
     single.addEventListener('change', syncSingle); drawDays(); syncSingle();
     const m = App.modal({ title: source ? '시험기간 수정' : '시험기간 추가', wide: true,
       body: [App.field('이름', title), h('label', { class: 'check' }, single, '하루 시험'), h('div', { class: 'row2' }, App.field('시작 날짜', start), endField), h('label', { class: 'check' }, showOnHome, '메인 화면에 표시'),
+        h('button', { class: 'btn exam-time-open', type: 'button', onclick: openTimeTemplates }, '교시별 시험 시간 설정'),
         h('p', { class: 'hint' }, '날짜별 과목·교시·교실·시간을 입력하세요. 시험일에는 이 시간표가 평소 수업 대신 표시돼요.'), daysBox],
       footer: [h('button', { class: 'btn ghost', type: 'button', onclick: () => m.close() }, '취소'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
@@ -747,7 +797,11 @@ const Calendar = (() => {
       const days = Array.from({ length: 7 }, (_, i) => new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i));
       [...new Set(days.map((d) => d.getFullYear()))].forEach((year) => Holidays.ensureYear(year, () => { if (mode === 'week') drawWeek(); }));
       const last = days[6];
-      const label = h('b', { class: 'cal-label' }, `${ws.getFullYear()}년 ${ws.getMonth() + 1}월 ${ws.getDate()}일 ~ ${last.getMonth() + 1}월 ${last.getDate()}일`);
+      const fullWeekDate = `${ws.getFullYear()}년 ${ws.getMonth() + 1}월 ${ws.getDate()}일 ~ ${last.getMonth() + 1}월 ${last.getDate()}일`;
+      const compactWeekDate = `${ws.getFullYear()}.${String(ws.getMonth() + 1).padStart(2, '0')}.${String(ws.getDate()).padStart(2, '0')} ~ ${last.getFullYear() === ws.getFullYear() ? '' : `${last.getFullYear()}.`}${String(last.getMonth() + 1).padStart(2, '0')}.${String(last.getDate()).padStart(2, '0')}`;
+      const label = h('b', { class: 'cal-label', title: fullWeekDate },
+        h('span', { class: 'cal-week-date-full' }, fullWeekDate),
+        h('span', { class: 'cal-week-date-compact' }, compactWeekDate));
       const zoom = h('div', { class: 'week-zoom', role: 'group', 'aria-label': '주간 일정 크기' },
         h('button', { class: 'btn', type: 'button', 'aria-label': '주간 일정 축소', onclick: () => applyZoom(weekScale - .1) }, '−'),
         h('span', null, `${Math.round(weekScale * 100)}%`),
