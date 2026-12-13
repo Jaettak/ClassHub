@@ -457,8 +457,8 @@ const PdfCapture = (() => {
     compactZoomSlot.append(zoom);
     const fullButton = h('button', { class: 'btn creative-full-button', type: 'button', 'aria-label': '캔버스 전체보기', onclick: () => {
       const full = m.el.classList.toggle('ed-fullscreen');
-      fullButton.textContent = full ? '⤡ 전체보기 닫기' : '⤢ 전체보기';
-    } }, '⤢ 전체보기');
+      fullButton.textContent = full ? '⤡' : '⤢';
+    } }, '⤢');
     compactToolbar.append(fullButton);
     const canvasFooter = h('div', { class: 'creative-canvas-footer' }, pageBar);
 

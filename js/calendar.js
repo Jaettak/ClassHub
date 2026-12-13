@@ -186,8 +186,8 @@ const Calendar = (() => {
     const addRow = (ds, row = {}) => {
       const period = h('input', { type: 'number', min: 1, max: 14, value: row.period || dateRows.get(ds).length + 1, 'aria-label': '교시' });
       const subject = h('input', { type: 'text', value: row.subject || '', placeholder: '과목', maxLength: 40, 'aria-label': '시험 과목' });
-      const subjectChoice = h('div', { class: 'exam-subject-choice' }, subject,
-        h('button', { class: 'btn ghost', type: 'button', 'aria-label': '시험 과목 선택', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; }, { includeSelfStudy: true }) }, '선택'));
+      const chooseSubject = h('button', { class: 'btn ghost', type: 'button', 'aria-label': '시험 과목 선택', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; chooseSubject.textContent = name; }, { includeSelfStudy: true }) }, subject.value || '과목 선택');
+      const subjectChoice = h('div', { class: 'exam-subject-choice' }, chooseSubject);
       const room = h('input', { type: 'text', value: row.room || '', placeholder: '교실', maxLength: 40, 'aria-label': '교실' });
       const slot = Store.get('timetable', {})?.periodTimes?.[Number(period.value) - 1] || {};
       const template = timeTemplates.get(Number(period.value));

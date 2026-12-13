@@ -103,7 +103,7 @@ const Notes = (() => {
       h('option', { value: '' }, '기본 보관함'),
       folders().map((f) => h('option', { value: f.id, selected: f.id === (n.folderId || (selectedFolder === '*' ? '' : selectedFolder)) }, f.name)));
     const subject = h('input', { type: 'text', value: n.subject || '', placeholder: '과목 없음', maxLength: 50 });
-    const subjectChoice = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(subject.value, (name) => { dirty = true; subject.value = name; useSubjectColor(name); }) }, '과목 선택');
+    const subjectChoice = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(subject.value, (name) => { dirty = true; subject.value = name; subjectChoice.textContent = name; useSubjectColor(name); }) }, subject.value || '과목 선택');
     const noteDate = h('input', { type: 'date', value: n.date || '' });
     const endDate = h('input', { type: 'date', value: n.dateEnd || '' });
     const extraDate = h('input', { type: 'date' });
@@ -147,7 +147,7 @@ const Notes = (() => {
           h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, '사진 파일·갤러리에서 추가'),
           h('button', { class: 'btn', type: 'button', onclick: () => cameraInput.click() }, '사진 찍기')),
           fileInput, cameraInput, photoList),
-        App.field('보관함', folder), App.field('과목', h('div', { class: 'study-subject-controls' }, subjectChoice, subject)), App.field('날짜 연결', mode), singleField, endField, manyField,
+        App.field('보관함', folder), App.field('과목', h('div', { class: 'study-subject-controls' }, subjectChoice)), App.field('날짜 연결', mode), singleField, endField, manyField,
         App.field('메모 색상', colorPicker), h('label', { class: 'check' }, automaticText, '글씨 색 자동 조정'), App.field('글씨 색상', textColorPicker),
         h('label', { class: 'check' }, pin, '맨 위에 고정')],
       footer: [

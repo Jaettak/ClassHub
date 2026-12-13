@@ -219,8 +219,8 @@ const Creative = (() => {
       root.classList.toggle('creative-fullscreen');
       const full = root.classList.contains('creative-fullscreen');
       fullButton.setAttribute('aria-label', full ? '전체보기 닫기' : '캔버스 전체보기');
-      fullButton.textContent = full ? '⤡ 전체보기 닫기' : '⤢ 전체보기';
-    } }, '⤢ 전체보기');
+      fullButton.textContent = full ? '⤡' : '⤢';
+    } }, '⤢');
     const colorField = h('label', { class: 'creative-color-label' }, '펜 색', color);
     const sizeField = DrawTools.rangeNumber('펜 굵기', size);
     const eraserSizeField = DrawTools.rangeNumber('지우개 굵기', eraserSize);
@@ -372,13 +372,13 @@ const Creative = (() => {
       const id = page?.id || uid();
       studyEditingId = id;
       const subject = h('input', { type: 'text', value: page?.subject || '', placeholder: '과목 이름' });
-      const subjectChoice = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; }) }, '과목 선택');
+      const subjectChoice = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; subjectChoice.textContent = name; }) }, subject.value || '과목 선택');
       const unit = h('input', { type: 'text', value: page?.unit || '', placeholder: '단원' });
       const title = h('input', { type: 'text', value: page?.title || '', placeholder: '제목' });
       const body = h('textarea', { rows: 12, placeholder: '필기 내용을 입력하세요', value: page?.body || '' });
       const drawing = h('div');
       let boardEditor;
-      editor.replaceChildren(back, h('div', { class: 'row3' }, App.field('과목', h('div', { class: 'study-subject-controls' }, subjectChoice, subject)), App.field('단원', unit), App.field('제목', title)), App.field('내용', body),
+      editor.replaceChildren(back, h('div', { class: 'row3' }, App.field('과목', h('div', { class: 'study-subject-controls' }, subjectChoice)), App.field('단원', unit), App.field('제목', title)), App.field('내용', body),
         h('div', { class: 'set-row study-save-row' }, h('button', { class: 'btn primary', type: 'button', onclick: async () => {
           if (!subject.value.trim() || !title.value.trim()) return App.toast('과목과 제목을 입력해 주세요.');
           await boardEditor.save(true);

@@ -6,7 +6,7 @@ const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const todayStr = () => dateStr(new Date());
 const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const PALETTE = ['#4f8cff', '#35c27a', '#ff9f2e', '#ff6f91', '#a276ff', '#18bfd1', '#f2c230', '#ff7a59'];
-const CLASSHUB_VERSION = 'v2.15.0';
+const CLASSHUB_VERSION = 'v2.16.0';
 
 function colorFor(text) {
   const name = String(text || '').trim();
@@ -198,11 +198,11 @@ const App = (() => {
   function subjectField(label, value, opts = {}) {
     const picks = [];
     const text = h('input', { type: 'text', value: value || '', placeholder: opts.empty || '과목 이름', maxLength: 50, readOnly: !!opts.managedOnly, 'aria-label': label });
-    const notify = () => picks.forEach((fn) => fn(text.value.trim()));
+    const notify = () => { choose.textContent = text.value.trim() || '과목 선택'; picks.forEach((fn) => fn(text.value.trim())); };
     text.addEventListener('change', notify);
-    const choose = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(text.value, (name) => { text.value = name; notify(); }) }, '과목 선택');
+    const choose = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(text.value, (name) => { text.value = name; notify(); }) }, text.value.trim() || '과목 선택');
     return {
-      el: field(label, h('div', { class: 'subj subject-field-controls' }, choose, text)),
+      el: field(label, h('div', { class: 'subj subject-field-controls' }, choose, opts.managedOnly ? text : null)),
       value: () => text.value.trim(),
       setValue: (name) => { text.value = name || ''; notify(); },
       onPick: (fn) => picks.push(fn),
@@ -285,6 +285,7 @@ const App = (() => {
                 { transform: `translateY(-${height}px)`, marginBottom: `-${height}px` },
                 { transform: 'translateY(0)', marginBottom: '0px' }
               ], { duration: 290, easing: 'cubic-bezier(.22,1,.36,1)' });
+              bar.querySelector('.nav-fold')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 290 });
             } else {
               const height = bar.getBoundingClientRect().height;
               expandedNavHeight = height;
@@ -302,6 +303,7 @@ const App = (() => {
                 { transform: 'translateY(0)', marginBottom: '0px' },
                 { transform: `translateY(-${height}px)`, marginBottom: `-${height}px` }
               ], { duration: 290, easing: 'cubic-bezier(.55,0,.82,.35)', fill: 'forwards' });
+              bar.querySelector('.nav-fold')?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 290 });
               animation.onfinish = () => { document.body.classList.add('nav-collapsed'); animation.cancel(); };
             }
           } }),
