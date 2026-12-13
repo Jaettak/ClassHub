@@ -2712,6 +2712,45 @@ input[type='checkbox']:checked::after { content: none; }
 @media (pointer: coarse) {
   .day-layout .day-side, .day-layout .day-side .wk-scroll { touch-action: pan-y; }
 }
+
+/* Phone controls: consistent edges and compact three-row drawing palette. */
+@media (max-width: 640px) {
+  .tt-lunch-row .period { text-align: center; padding-inline: 2px; font-size: .78rem; }
+  .tt-lunch-row .tt-period-time { display: block; width: 100%; text-align: center; font-size: .54rem; letter-spacing: -.045em; white-space: nowrap; }
+  .draw-compact-toolbar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; width: 100%; box-sizing: border-box; }
+  .draw-compact-toolbar > .draw-tool, .draw-compact-toolbar > .draw-compact-btn,
+  .draw-compact-toolbar > .creative-full-button, .draw-compact-toolbar .draw-zoom-controls > .btn {
+    box-sizing: border-box; width: 100%; min-width: 0; height: 36px; min-height: 36px; padding: 4px; margin: 0; display: grid; place-items: center;
+  }
+  .draw-compact-toolbar .draw-compact-glyph { min-width: 0; }
+  .draw-compact-toolbar > .creative-full-button { font-size: 1.25rem; }
+  .draw-compact-toolbar > .draw-compact-zoom, .draw-compact-toolbar .draw-zoom-controls { display: contents; }
+  .draw-compact-toolbar .draw-zoom-value { display: grid; place-items: center; min-width: 0; font-size: .74rem; font-weight: 700; }
+  .creative-fullscreen .draw-compact-toolbar, .modal.ed-fullscreen .draw-compact-toolbar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .creative-fullscreen .draw-compact-toolbar > *, .modal.ed-fullscreen .draw-compact-toolbar > * { flex: none; }
+  .cal-head .cal-nav { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .cal-head .cal-nav > .seg { grid-column: 1; grid-row: 1; width: max-content; max-width: 100%; }
+  .cal-head .cal-nav > .cal-today { grid-column: 2; grid-row: 1; margin: 0; justify-self: end; }
+  .cal-head .cal-nav > .cal-date-controls { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .nt-folder-select { width: 100%; max-width: none; }
+  .subject-view-controls { width: 100%; margin-left: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 7px; }
+  .subject-view-controls > select, .subject-study-button, .subject-visible-button { box-sizing: border-box; width: 100%; min-width: 0; padding-inline: 7px; font-size: .78rem; white-space: nowrap; }
+  .subject-view-controls > select { max-width: none; }
+  .act-view-tabs { box-sizing: border-box; width: 100%; flex-wrap: nowrap; }
+  .act-view-tabs .seg-btn { flex: 1 1 0; min-width: 0; padding-inline: 3px; font-size: clamp(.72rem, 3vw, .9rem); white-space: nowrap; }
+  .school-photo-scroll.no-photo { height: 175px; overflow: hidden; }
+  .school-photo-scroll.no-photo svg { height: 175px; }
+  .topbar .nav-fold { border: 1px solid #c2cbda; border-top: 0; background: #fff; }
+  .topbar .nav-fold::before { background: #fff; }
+}
+.gr-compare-list { display: grid; gap: 9px; max-height: min(52vh, 420px); overflow-y: auto; padding: 5px; }
+.gr-compare-list .check { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+@media (max-width: 640px) {
+  .set-card-preview.preview-mini-live .set-mini-stage[data-layout='phone'] { box-sizing: border-box; padding-inline: 10px; }
+  .set-card-preview.preview-mini-live .set-mini-stage[data-layout='phone'] .set-mini-nav { box-sizing: border-box; width: 100%; margin-inline: 0; }
+  .set-card-preview.preview-mini-live .set-mini-stage[data-layout='phone'] .set-mini-row { grid-template-columns: repeat(var(--row-count), minmax(0, 1fr)); width: 100%; }
+  .study-subject-controls .btn, .subject-field-controls .btn, .exam-subject-choice .btn { width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
 .exam-time-open { justify-self: start; }
 .exam-time-list { display: grid; align-content: start; gap: 8px; min-height: 270px; max-height: min(48vh, 450px); overflow-y: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #f7f9ff; }
 .exam-time-entry { display: grid; grid-template-columns: minmax(85px, .8fr) repeat(3, minmax(100px, 1fr)) 36px; align-items: end; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }

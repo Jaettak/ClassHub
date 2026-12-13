@@ -334,7 +334,7 @@ const SchoolData = (() => {
     const image = sv('image', { x: 0, y: 0, width: w, height, preserveAspectRatio: 'none' });
     const map = sv('svg', { viewBox: `0 0 ${w} ${height}`, role: 'img', 'aria-label': `${floor.name} 지도 사진` },
       sv('rect', { x: 0, y: 0, width: w, height, fill: '#eef1f6' }), image);
-    Store.getImg(imageKey).then((file) => { if (file?.data) image.setAttribute('href', file.data); else map.append(sv('text', { x: w / 2, y: height / 2, 'text-anchor': 'middle', fill: '#667386', 'font-size': Math.max(20, w / 35) }, '층 지도 사진을 첨부해 주세요')); });
+    Store.getImg(imageKey).then((file) => { if (file?.data) image.setAttribute('href', file.data); else { scroller.classList.add('no-photo'); map.append(sv('text', { x: w / 2, y: height / 2, 'text-anchor': 'middle', fill: '#667386', 'font-size': Math.max(20, w / 35) }, '층 지도 사진을 첨부해 주세요')); } });
     const size = Math.max(12, Math.min(w, height) / 35);
     let placing = false;
     const markerForm = (source, at) => {
