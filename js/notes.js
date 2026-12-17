@@ -102,8 +102,7 @@ const Notes = (() => {
     const folder = h('select', { 'aria-label': '메모 보관함' },
       h('option', { value: '' }, '기본 보관함'),
       folders().map((f) => h('option', { value: f.id, selected: f.id === (n.folderId || (selectedFolder === '*' ? '' : selectedFolder)) }, f.name)));
-    const subject = h('input', { type: 'text', value: n.subject || '', placeholder: '과목 없음', maxLength: 50 });
-    const subjectChoice = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(subject.value, (name) => { dirty = true; subject.value = name; useSubjectColor(name); }) }, '과목 선택');
+    const subject = App.subjectField('과목', n.subject || '', { empty: '과목 없음' });
     const noteDate = h('input', { type: 'date', value: n.date || '' });
     const endDate = h('input', { type: 'date', value: n.dateEnd || '' });
     const extraDate = h('input', { type: 'date' });
@@ -133,7 +132,7 @@ const Notes = (() => {
     const colorPicker = h('input', { type: 'color', value: color, 'aria-label': '메모 색상', onchange: () => { color = colorPicker.value; subjectColorMode = 'custom'; updateAutoText(); } });
     const useSubjectColor = (name) => { if (name) { subjectColorMode = 'subject'; color = colorFor(name); colorPicker.value = color; updateAutoText(); } };
     automaticText.addEventListener('change', updateAutoText); updateAutoText();
-    subject.addEventListener('change', () => useSubjectColor(subject.value.trim()));
+    subject.onPick((name) => { dirty = true; useSubjectColor(name); });
     folder.addEventListener('change', () => {
       const folderColor = folders().find((f) => f.id === folder.value)?.color;
       if (folderColor) { color = folderColor; subjectColorMode = 'custom'; colorPicker.value = color; updateAutoText(); }
@@ -147,7 +146,7 @@ const Notes = (() => {
           h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, '사진 파일·갤러리에서 추가'),
           h('button', { class: 'btn', type: 'button', onclick: () => cameraInput.click() }, '사진 찍기')),
           fileInput, cameraInput, photoList),
-        App.field('보관함', folder), App.field('과목', h('div', { class: 'study-subject-controls' }, subjectChoice, subject)), App.field('날짜 연결', mode), singleField, endField, manyField,
+        App.field('보관함', folder), subject.el, App.field('날짜 연결', mode), singleField, endField, manyField,
         App.field('메모 색상', colorPicker), h('label', { class: 'check' }, automaticText, '글씨 색 자동 조정'), App.field('글씨 색상', textColorPicker),
         h('label', { class: 'check' }, pin, '맨 위에 고정')],
       footer: [
@@ -161,9 +160,9 @@ const Notes = (() => {
       if (!title.value.trim() && !body.value.trim() && !photos.length) { App.toast('내용이나 사진을 넣어 주세요.'); body.focus(); return; }
       if (mode.value === 'one' && !noteDate.value || mode.value === 'range' && (!noteDate.value || !endDate.value || endDate.value < noteDate.value) || mode.value === 'many' && !selectedDates.size)
         return App.toast('연결할 날짜를 확인해 주세요.');
-      const rec = { ...n, id: n.id || uid(), title: title.value.trim(), body: body.value.trim(), folderId: folder.value, subject: subject.value.trim(),
+      const rec = { ...n, id: n.id || uid(), title: title.value.trim(), body: body.value.trim(), folderId: folder.value, subject: subject.value(),
         date: ['one', 'range'].includes(mode.value) ? noteDate.value : '', dateEnd: mode.value === 'range' ? endDate.value : '',
-        dates: mode.value === 'many' ? [...selectedDates].sort() : [], color: subjectColorMode === 'subject' && subject.value.trim() ? colorFor(subject.value.trim()) : color, subjectColorMode, pinned, createdAt: n.createdAt || Date.now(), updatedAt: Date.now(),
+        dates: mode.value === 'many' ? [...selectedDates].sort() : [], color: subjectColorMode === 'subject' && subject.value() ? colorFor(subject.value()) : color, subjectColorMode, pinned, createdAt: n.createdAt || Date.now(), updatedAt: Date.now(),
         textColor: automaticText.checked ? '' : textColorPicker.value,
         images: photos.map(({ id, name, type }) => ({ id, name, type })) };
       try { for (const photo of photos.filter((item) => item.data)) await Store.putImg(imageKey(rec.id, photo.id), { data: photo.data, type: photo.type, name: photo.name }); }

@@ -99,8 +99,10 @@ const Cloud = (() => {
     if (!user) return;
     // 웹 SDK의 메모리 캐시가 비어 있어도 계정별 로컬 기록은 보존한다.
     if (snapshot.metadata.fromCache) {
+      const firstRender = !ready;
       if (!ready) Timer.init();
-      ready = true; scheduleRefresh();
+      ready = true;
+      if (firstRender) scheduleRefresh();
       return;
     }
     remote = buildRemote(snapshot);
@@ -117,12 +119,16 @@ const Cloud = (() => {
       }
       localStorage.setItem(captureMigrationKey, '1');
     }
+    let changed = false;
     for (const key of keys) {
       const value = overlay(key, remote[key]);
-      if ((value !== undefined || loaded) && !same(Store.get(key, undefined), value)) Store.applyRemote(key, value);
+      if ((value !== undefined || loaded) && !same(Store.get(key, undefined), value)) { Store.applyRemote(key, value); changed = true; }
     }
+    const firstRender = !ready;
     if (!ready) Timer.init();
-    ready = true; scheduleRefresh(); flush();
+    ready = true;
+    if (firstRender || changed) scheduleRefresh();
+    flush();
   }
   async function refreshNow(quiet = false) {
     if (!user || !firestore || !navigator.onLine) return false;
@@ -159,10 +165,11 @@ const Cloud = (() => {
     if (!next) { if (guest) { ready = true; App.route(); } else showGate(); return; }
     guest = false; sessionStorage.removeItem('classhub:guest');
     showGate('기록을 불러오는 중…');
-    await Store.useAccount(next.uid);
+    const hasLocalRecords = await Store.useAccount(next.uid);
     if (typeof CloudDrive !== 'undefined') CloudDrive.accountChanged(next.uid);
     try { queue = JSON.parse(localStorage.getItem(outboxKey()) || '[]'); } catch (_) { queue = []; }
     Store.observe((key, before, after) => enqueue(diff(key, before, after)));
+    if (hasLocalRecords) { Timer.init(); ready = true; Settings.apply(); App.route(); }
     unsubscribe = firestore.collection('users').doc(next.uid).collection('records').onSnapshot(
       { includeMetadataChanges: true }, (snapshot) => { if (user?.uid === next.uid) receive(snapshot); },
       (e) => showGate('데이터 연결 오류: ' + (e.message || e.code)));
@@ -173,10 +180,12 @@ const Cloud = (() => {
     configured = !!(c.apiKey && c.authDomain && c.projectId && c.appId);
     if (!configured) return;
     try {
-      for (const name of ['firebase-app-compat', 'firebase-auth-compat', 'firebase-firestore-compat']) await new Promise((ok, no) => {
-        const script = document.createElement('script'); script.src = 'https://www.gstatic.com/firebasejs/13.1.0/' + name + '.js';
+      await Promise.all(['firebase-app-compat', 'firebase-auth-compat', 'firebase-firestore-compat'].map((name) => new Promise((ok, no) => {
+        const script = document.createElement('script');
+        script.async = false;
+        script.src = 'https://www.gstatic.com/firebasejs/13.1.0/' + name + '.js';
         script.onload = ok; script.onerror = no; document.head.append(script);
-      });
+      })));
     } catch (_) { showGate('Firebase SDK를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
     firebase.initializeApp(c); auth = firebase.auth(); firestore = firebase.firestore();
     guest = sessionStorage.getItem('classhub:guest') === '1';

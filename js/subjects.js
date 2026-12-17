@@ -15,7 +15,11 @@ const Subjects = (() => {
   function choose(current, onPick, options = {}) {
     const timetable = timetableNames();
     const list = h('div', { class: 'subject-choice-groups' });
-    const search = h('input', { type: 'search', placeholder: '과목 검색', 'aria-label': '선택할 과목 검색' });
+    const search = h('input', { type: 'search', placeholder: '과목 이름을 입력하거나 검색', 'aria-label': '선택할 과목 검색', maxLength: 50, value: options.allowCustom ? current || '' : '' });
+    const useTyped = h('button', { class: 'btn primary subject-use-typed', type: 'button', onclick: () => {
+      const name = search.value.trim(); if (!name) return;
+      onPick(name); dialog.close();
+    } }, '입력한 과목 사용');
     const group = (label, values) => h('section', null, h('h4', null, label), h('div', { class: 'subject-choice-list' },
       values.length ? values.map((name) => h('button', { class: 'btn ghost' + (name === current ? ' on' : ''), type: 'button', onclick: () => { onPick(name); dialog.close(); } }, name))
         : h('p', { class: 'muted' }, '표시할 과목이 없어요. 과목 관리에서 골라 주세요.')));
@@ -26,8 +30,9 @@ const Subjects = (() => {
         group('시간표 과목', filtered.filter((name) => timetable.has(name))), group('표시한 과목', filtered));
     };
     search.addEventListener('input', draw);
+    search.addEventListener('keydown', (event) => { if (event.key === 'Enter' && options.allowCustom) { event.preventDefault(); useTyped.click(); } });
     draw();
-    const dialog = App.modal({ title: '과목 선택', body: [search, list] });
+    const dialog = App.modal({ title: '과목 선택', body: [search, options.allowCustom ? useTyped : null, list] });
   }
   function manageOptions(subject, button, type) {
     const isRoom = type === 'room';
@@ -199,7 +204,7 @@ const Subjects = (() => {
         h('button', { class: 'btn primary', type: 'button', onclick: addSubject }, '과목 추가')),
       h('div', { class: 'subject-view-row' }, h('strong', null, '과목 목록'), viewTabs,
         h('div', { class: 'subject-view-controls' },
-          h('button', { class: 'btn ghost subject-study-button', type: 'button', onclick: openStudyColor }, studySwatch, '자습 색 설정'), sort),
+          h('button', { class: 'btn ghost subject-study-button', type: 'button', onclick: openStudyColor }, studySwatch, '자습 설정'), sort),
         h('button', { class: 'btn ghost', type: 'button', onclick: visibility }, '표시할 과목')),
       h('p', { class: 'hint' }, '색상과 과목별 선생님·교실을 관리해요. 시간표에서는 저장한 이름을 선택할 수 있어요. 과목을 삭제해도 과거 기록은 유지합니다.'), list));
     draw();

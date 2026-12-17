@@ -27,6 +27,9 @@ const Calendar = (() => {
   const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`);
 
   const events = () => Store.get('events', []);
+  const isAcademicEvent = (e) => !!e.sourceSchoolImport && (e.sourceDetails?.sourceCategory === 'schoolCalendar' ||
+    (!e.sourceDetails?.sourceCategory && e.sourceImportLabel !== '개인 계획에서 가져옴'));
+  const academicForDate = (ds) => events().filter((e) => isAcademicEvent(e) && occursOn(e, ds)).map((e) => occ(e, ds)).sort(sortFn);
   const saveEvents = (list) => Store.set('events', list);
   const exams = () => Store.get('examPeriods', []);
   const examForDate = (ds) => exams().find((exam) => exam.start <= ds && ds <= exam.end);
@@ -93,7 +96,7 @@ const Calendar = (() => {
   const byDate = (ds) => {
     const exam = examForDate(ds);
     const holiday = Holidays.forDate(ds);
-    const day = events().filter((e) => occursOn(e, ds) && !((exam || holiday) && (e.schoolLesson || e.sourceBreak))).map((e) => occ(e, ds));
+    const day = events().filter((e) => !isAcademicEvent(e) && occursOn(e, ds) && !((exam || holiday) && (e.schoolLesson || e.sourceBreak))).map((e) => occ(e, ds));
     return [...day, ...(holiday ? [] : examLessonsFor(ds))].sort(sortFn);
   };
 
@@ -160,7 +163,7 @@ const Calendar = (() => {
       if (!entries.length) addTimeRow({ period: 1 });
       const dialog = App.modal({ title: '교시별 시험 시간 설정', wide: true,
         body: [h('p', { class: 'hint' }, '교시마다 시간을 정하면 그 교시가 있는 모든 시험일에 적용돼요.'), list,
-          h('button', { class: 'btn', type: 'button', onclick: () => addTimeRow({ period: Array.from({ length: 14 }, (_, i) => i + 1).find((period) => !entries.some((item) => Number(item.period.value) === period)) || 1 }) }, '＋ 교시')],
+          h('button', { class: 'btn exam-time-add', type: 'button', onclick: () => addTimeRow({ period: Array.from({ length: 14 }, (_, i) => i + 1).find((period) => !entries.some((item) => Number(item.period.value) === period)) || 1 }) }, '＋ 교시')],
         footer: [h('button', { class: 'btn ghost', type: 'button', onclick: () => dialog.close() }, '취소'),
           h('button', { class: 'btn primary', type: 'button', onclick: () => {
             const next = new Map();
@@ -185,9 +188,12 @@ const Calendar = (() => {
     };
     const addRow = (ds, row = {}) => {
       const period = h('input', { type: 'number', min: 1, max: 14, value: row.period || dateRows.get(ds).length + 1, 'aria-label': '교시' });
-      const subject = h('input', { type: 'text', value: row.subject || '', placeholder: '과목', maxLength: 40, 'aria-label': '시험 과목' });
+      const subject = h('input', { type: 'hidden', value: row.subject || '' });
+      const subjectLabel = h('span', null, row.subject || '과목 선택');
       const subjectChoice = h('div', { class: 'exam-subject-choice' }, subject,
-        h('button', { class: 'btn ghost', type: 'button', 'aria-label': '시험 과목 선택', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; }, { includeSelfStudy: true }) }, '선택'));
+        h('button', { class: 'btn ghost subject-choice-trigger', type: 'button', 'aria-label': '시험 과목 선택', onclick: () => Subjects.choose(subject.value, (name) => {
+          subject.value = name; subjectLabel.textContent = name || '과목 선택';
+        }, { includeSelfStudy: true, allowCustom: true }) }, subjectLabel));
       const room = h('input', { type: 'text', value: row.room || '', placeholder: '교실', maxLength: 40, 'aria-label': '교실' });
       const slot = Store.get('timetable', {})?.periodTimes?.[Number(period.value) - 1] || {};
       const template = timeTemplates.get(Number(period.value));
@@ -285,6 +291,22 @@ const Calendar = (() => {
     });
     evs.forEach((x) => { x.n = Math.max(...evs.filter((y) => y.s < x.f && y.f > x.s).map((y) => y.lane)) + 1; });
     return evs;
+  }
+
+  // 겹치는 시각에만 띠를 나누고, 다른 시각은 원의 두께를 전부 사용한다.
+  function pieBands(evs) {
+    const points = [...new Set(evs.flatMap((x) => [x.s, x.f]))].sort((a, b) => a - b);
+    const bands = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const s = points[i], f = points[i + 1];
+      const active = evs.filter((x) => x.s < f && x.f > s).sort((a, b) => a.lane - b.lane || evs.indexOf(a) - evs.indexOf(b));
+      active.forEach((x, lane) => {
+        const prior = bands[bands.length - 1];
+        if (prior?.x === x && prior.f === s && prior.lane === lane && prior.count === active.length) prior.f = f;
+        else bands.push({ x, s, f, lane, count: active.length });
+      });
+    }
+    return bands;
   }
 
   // ---------- 삭제 ----------
@@ -503,7 +525,7 @@ const Calendar = (() => {
       title: ev.title,
       body: h('div', { class: 'ev-detail', style: { '--c': ev.color } },
         h('div', { class: 'ed-row' }, h('i', { class: 'ed-dot' }), h('b', null, longDate(d))),
-        h('div', { class: 'ed-row' }, h('span', { class: 'ed-k' }, '시간'), h('span', null, range(ev) + (mins > 0 ? ` (${fmtMin(mins)})` : ''))),
+        isAcademicEvent(ev) ? null : h('div', { class: 'ed-row' }, h('span', { class: 'ed-k' }, '시간'), h('span', null, range(ev) + (mins > 0 ? ` (${fmtMin(mins)})` : ''))),
         ev.room ? h('div', { class: 'ed-row' }, h('span', { class: 'ed-k' }, '교실'), h('span', null, ev.room)) : null,
         ev.sourceSchoolImport ? h('div', { class: 'ed-row' }, h('span', { class: 'ed-k' }, '출처'), h('span', null, ev.sourceImportLabel || '학사 일정에서 가져옴')) : null,
         ev.rep ? h('div', { class: 'ed-row' }, h('span', { class: 'ed-k' }, '반복'), h('span', null, repDesc(ev))) : null,
@@ -518,6 +540,14 @@ const Calendar = (() => {
         h('button', { class: 'btn primary', type: 'button', onclick: () => { m.close(); editEvent(ev, after); } }, '수정'),
       ],
     });
+  }
+
+  function showAcademicForDate(ds, after = () => {}) {
+    const list = academicForDate(ds);
+    App.modal({ title: `${ds} 학사일정`, body: h('div', { class: 'academic-modal-list' },
+      list.length ? list.map((e) => h('button', { class: 'academic-modal-item', type: 'button', onclick: () => showEvent(e, after) },
+        h('b', null, e.title), eventMemo(e) ? h('span', null, eventMemo(e)) : null))
+        : h('p', { class: 'muted' }, '이 날의 학사일정이 없어요.')) });
   }
 
   // ---------- 시간표형 보기(주간·하루) : 일정 없는 시간대는 접는다 ----------
@@ -549,6 +579,13 @@ const Calendar = (() => {
       root.append(h('div', { class: 'tl-row tl-head' }, h('div', { class: 'tl-corner' }),
         days.map((d) => h('button', { type: 'button', class: 'tl-dh' + (dateStr(d) === today ? ' today' : '') + (d.getDay() === 0 || Holidays.forDate(d) ? ' sun' : '') + (d.getDay() === 6 ? ' sat' : ''),
           onclick: () => { focus = d; mode = 'day'; opened.clear(); draw(); } }, h('span', null, WEEK[d.getDay()]), h('b', null, d.getDate()), Holidays.forDate(d) ? h('small', { class: 'holiday-label' }, Holidays.forDate(d)) : null))));
+      if (days.some((d) => academicForDate(dateStr(d)).length)) root.append(h('div', { class: 'tl-row tl-academic' },
+        h('div', { class: 'tl-corner' }, '학사'), days.map((d) => {
+          const ds = dateStr(d), list = academicForDate(ds);
+          return h('div', { class: 'tl-lcell' }, list.length ? h('button', { class: 'academic-day-button', type: 'button',
+            title: list.map((e) => e.title).join(' · '), onclick: () => showAcademicForDate(ds, redraw) },
+          list.length === 1 ? list[0].title : `학사일정 ${list.length}개`) : null);
+        })));
       root.append(h('div', { class: 'week-lesson-toggle' },
         h('button', { class: 'btn ghost', type: 'button', 'aria-expanded': String(weekLessonsVisible()), onclick: () => {
           Store.set('weekLessonsVisible', !weekLessonsVisible());
@@ -601,9 +638,8 @@ const Calendar = (() => {
   function pie(d, redraw) {
     const ds = dateStr(d);
     const evs = layout(byDate(ds).filter((e) => !e.sourceBreak && (e.schoolLesson ? !Settings.protectedTab('timetable') : !Settings.protectedTab('calendar'))));
+    const bands = pieBands(evs);
     const C = 210; const R = 168; const r = 80;
-    const L = Math.min(4, Math.max(1, ...evs.map((x) => x.lane + 1)));
-    const w = (R - r) / L;
     const ang = (min) => min / 1440 * Math.PI * 2 - Math.PI / 2;
     const P = (rad, a) => [C + rad * Math.cos(a), C + rad * Math.sin(a)];
     const f = (n) => n.toFixed(2);
@@ -626,25 +662,28 @@ const Calendar = (() => {
       svg.append(sv('text', { x: f(x), y: f(y), class: 'pie-hr', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, `${k}시`));
     }
 
-    evs.forEach((x) => {
-      const lane = Math.min(x.lane, L - 1);
+    bands.forEach(({ x, s, f: end, lane, count }) => {
+      const w = (R - r) / count;
       const ro = R - lane * w;
-      const ri = ro - w + (L > 1 ? 1.5 : 0);
-      const a0 = ang(x.s); const a1 = ang(x.f);
+      const ri = ro - w + (count > 1 ? 1.5 : 0);
+      const a0 = ang(s); const a1 = ang(end);
       svg.append(sv('path', { d: arc(a0, a1, ro, ri), fill: x.e.color, 'fill-opacity': x.e.done ? 0.38 : 1, class: 'pie-sec', tabindex: 0, role: 'button', 'aria-label': `${range(x.e)} ${x.e.title}${x.e.done ? ' (완료)' : ''}`,
         onclick: () => showEvent(x.e, redraw), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showEvent(x.e, redraw); } } },
       sv('title', null, `${range(x.e)} ${x.e.title}`)));
     });
     // 글자는 조각 위에서 바깥 방향으로 쓴다
     evs.forEach((x) => {
-      const lane = Math.min(x.lane, L - 1);
+      const labelBand = bands.filter((b) => b.x === x).sort((a, b) => (b.f - b.s) / b.count - (a.f - a.s) / a.count)[0];
+      if (!labelBand) return;
+      const { s, f: end, lane, count } = labelBand;
+      const w = (R - r) / count;
       const ro = R - lane * w;
       const ri = ro - w;
       const rm = (ro + ri) / 2;
-      const arcLength = (ang(x.f) - ang(x.s)) * rm;
-      const fs = Math.max(8, Math.min(L > 1 ? 11 : 14, Math.floor(arcLength / 2.4)));
-      const mid = (ang(x.s) + ang(x.f)) / 2;
-      if ((ang(x.f) - ang(x.s)) * rm < fs + 4) return;
+      const arcLength = (ang(end) - ang(s)) * rm;
+      const fs = Math.max(8, Math.min(count > 1 ? 11 : 14, Math.floor(arcLength / 2.4)));
+      const mid = (ang(s) + ang(end)) / 2;
+      if (arcLength < fs + 4) return;
       const max = Math.max(1, Math.floor((ro - ri - 6) / fs));
       const t = x.e.title.length > max ? x.e.title.slice(0, Math.max(1, max - 1)) + '…' : x.e.title;
       const [tx, ty] = P(rm, mid);
@@ -674,6 +713,7 @@ const Calendar = (() => {
   // 가로로 긴 홈 북마크에서는 24시간을 반원에 펼쳐 표시한다.
   function semiPie(d, redraw) {
     const ds = dateStr(d), evs = layout(byDate(ds).filter((e) => !e.sourceBreak && (e.schoolLesson ? !Settings.protectedTab('timetable') : !Settings.protectedTab('calendar'))));
+    const bands = pieBands(evs);
     const C = 210, Y = 196, outer = 150, inner = 86;
     const angle = (minutes) => Math.PI + Math.max(0, Math.min(1440, minutes)) / 1440 * Math.PI;
     const point = (radius, a) => [C + radius * Math.cos(a), Y + radius * Math.sin(a)];
@@ -686,11 +726,10 @@ const Calendar = (() => {
       const [x, y] = point(outer + 8, angle(k * 60));
       svg.append(sv('text', { x: f(x), y: f(y), class: 'pie-hr', 'text-anchor': k === 0 ? 'end' : k === 24 ? 'start' : 'middle' }, `${k}시`));
     }
-    const lanes = Math.min(4, Math.max(1, ...evs.map((x) => x.lane + 1)));
-    const band = (outer - inner) / lanes;
-    evs.forEach((x) => {
-      const ro = outer - Math.min(x.lane, lanes - 1) * band, ri = ro - band + 1;
-      const a0 = angle(x.s), a1 = angle(x.f);
+    bands.forEach(({ x, s, f: end, lane, count }) => {
+      const band = (outer - inner) / count;
+      const ro = outer - lane * band, ri = ro - band + (count > 1 ? 1 : 0);
+      const a0 = angle(s), a1 = angle(end);
       const [x0, y0] = point(ro, a0), [x1, y1] = point(ro, a1), [x2, y2] = point(ri, a1), [x3, y3] = point(ri, a0);
       svg.append(sv('path', { d: `M${f(x0)} ${f(y0)} A${f(ro)} ${f(ro)} 0 0 1 ${f(x1)} ${f(y1)} L${f(x2)} ${f(y2)} A${f(ri)} ${f(ri)} 0 0 0 ${f(x3)} ${f(y3)} Z`,
         fill: x.e.color, class: 'pie-sec', role: 'button', tabindex: 0, 'aria-label': `${range(x.e)} ${x.e.title}`, onclick: () => showEvent(x.e, redraw), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showEvent(x.e, redraw); } } }, sv('title', null, `${range(x.e)} ${x.e.title}`)));
@@ -773,11 +812,14 @@ const Calendar = (() => {
         const ds = `${y}-${pad(mo + 1)}-${pad(dd)}`;
         const wd = (lead + dd - 1) % 7;
         const evs = byDate(ds);
+        const academic = academicForDate(ds);
         const holiday = Holidays.forDate(ds);
         const open = () => go(new Date(y, mo, dd), 'day');
         cells.push(h('div', { class: 'day' + (ds === today ? ' today' : '') + (wd === 0 || holiday ? ' sun' : '') + (wd === 6 ? ' sat' : ''), role: 'button', tabIndex: 0,
           'aria-label': `${mo + 1}월 ${dd}일 자세히 보기`, onclick: open, onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } } },
-        h('span', { class: 'num' }, dd), holiday ? h('span', { class: 'holiday-label', title: holiday }, holiday) : null,
+        h('div', { class: 'day-num-row' }, h('span', { class: 'num' }, dd), academic.length ? h('button', { class: 'academic-indicator', type: 'button',
+          title: academic.map((e) => e.title).join(' · '), 'aria-label': `학사일정 ${academic.length}개 보기`,
+          onclick: (ev) => { ev.stopPropagation(); showAcademicForDate(ds, draw); } }, '학사') : null), holiday ? h('span', { class: 'holiday-label', title: holiday }, holiday) : null,
         h('span', { class: 'evs' },
           evs.slice(0, 3).map((e) => h('span', { class: 'mini' + (e.done ? ' done' : ''), style: { '--c': e.color }, title: `${range(e)} ${e.title}`,
             onclick: (ev) => { ev.stopPropagation(); showEvent(e, draw); } }, ckBtn(e, draw, true), h('span', { class: 'mt' }, e.title))),
@@ -850,6 +892,7 @@ const Calendar = (() => {
       const ds = dateStr(focus);
       Holidays.ensureYear(focus.getFullYear(), () => { if (mode === 'day') drawDay(); });
       const evs = byDate(ds);
+      const academic = academicForDate(ds);
       const dayNotes = Notes.forDate(ds);
       const open = pieOpen();
       const label = h('b', { class: 'cal-label' }, longDate(focus));
@@ -869,6 +912,9 @@ const Calendar = (() => {
         pieCard,
         h('div', { class: 'day-side' },
           Timer.totalForDate(ds) ? h('p', { class: 'day-study-time' }, `이 날 기록한 공부 시간 · ${Timer.totalForDate(ds)}분`) : null,
+          academic.length ? h('div', { class: 'day-academic' }, h('b', null, '학사일정'),
+            h('button', { class: 'academic-day-button', type: 'button', onclick: () => showAcademicForDate(ds, drawDay) },
+              academic.length === 1 ? academic[0].title : `학사일정 ${academic.length}개 보기`)) : null,
           lessons.length ? h('div', { class: 'day-lessons' }, h('b', null, '수업 '), lessons.map((l) => h('button', { class: 'chip', type: 'button', style: { '--c': l.color || colorFor(l.subject) }, title: l.teacher || '', onclick: () => showEvent(l, drawDay) }, `${l.period} ${l.displayTitle}`))) : null,
           h('section', { class: 'cal-day-notes' },
             h('div', { class: 'title-row' }, h('b', null, '이 날의 메모'), h('button', { class: 'btn ghost', type: 'button', onclick: () => Notes.openForDate(ds, drawDay) }, '＋ 메모')),
@@ -893,7 +939,7 @@ const Calendar = (() => {
     root.append(panel, SchoolData.tools('calendar'));
   }
 
-  return { render, byDate, eventsFrom, setDone, isDone, repDesc, showEvent, examForDate, examLessonsFor, nextExam, visibleExams, manageExams, homePie: (date) => pie(date || new Date(), () => App.refresh()), homeSemi: (date) => semiPie(date || new Date(), () => App.refresh()) };
+  return { render, byDate, academicForDate, showAcademicForDate, eventsFrom, setDone, isDone, repDesc, showEvent, examForDate, examLessonsFor, nextExam, visibleExams, manageExams, homePie: (date) => pie(date || new Date(), () => App.refresh()), homeSemi: (date) => semiPie(date || new Date(), () => App.refresh()) };
 })();
 
 App.registerView('calendar', { label: '일정 관리', icon: 'calendar', render: Calendar.render });

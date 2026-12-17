@@ -94,6 +94,7 @@ const Home = (() => {
     }
     function drawSide() {
       const ds = dateStr(selectedDate), lessons = Settings.protectedTab('timetable') ? [] : Timetable.lessonsFor(selectedDate), dayEvents = Calendar.byDate(ds).filter((e) => !e.schoolLesson && !e.sourceBreak);
+      const academic = Settings.protectedTab('calendar') ? [] : Calendar.academicForDate(ds);
       todayBox.querySelector('h3').replaceChildren(
         h('span', { class: 'date-long' }, `${selectedDate.getMonth() + 1}월 ${selectedDate.getDate()}일 (${WEEK[selectedDate.getDay()]})`),
         h('span', { class: 'date-short' }, `${selectedDate.getMonth() + 1}/${selectedDate.getDate()} (${WEEK[selectedDate.getDay()]})`));
@@ -104,11 +105,13 @@ const Home = (() => {
             : h('div', { class: 'home-pie-full' }, Calendar.homePie(selectedDate))),
         h('div', { class: 'home-pie-actions' },
           Settings.protectedTab('notes') ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => openDayNotes(ds) }, '메모 보기'),
-          h('button', { class: 'btn ghost', type: 'button', onclick: () => App.modal({ title: `${ds} 전체 일정`, body: h('div', { class: 'home-pie-large' }, Calendar.homePie(selectedDate)), wide: true }) }, '크게 보기')));
+          h('button', { class: 'btn ghost home-pie-enlarge', type: 'button', onclick: () => App.modal({ title: `${ds} 전체 일정`, body: h('div', { class: 'home-pie-large' }, Calendar.homePie(selectedDate)), wide: true }) }, '크게 보기'),
+          academic.length ? h('button', { class: 'btn ghost', type: 'button', onclick: () => Calendar.showAcademicForDate(ds, drawSide) }, '학사일정') : null));
       sideScroll.replaceChildren(...[
         Settings.protectedTab('timetable') ? null : lessons.length ? h('div', { class: 'chips side-lessons' }, lessons.map((l) => h('button', { class: 'chip', type: 'button', style: { '--c': l.color || colorFor(l.subject) }, title: l.teacher, onclick: () => Calendar.showEvent(l, drawSide) }, `${l.period} ${l.displayTitle}`)))
           : h('p', { class: 'muted' }, '입력된 수업이 없어요.'),
         !Settings.protectedTab('notes') && Notes.forDate(ds).length ? h('button', { class: 'home-day-notes-open btn ghost', type: 'button', onclick: () => openDayNotes(ds) }, `이 날의 메모 ${Notes.forDate(ds).length}개 보기`) : null,
+        academic.length ? h('button', { class: 'home-day-notes-open btn ghost', type: 'button', onclick: () => Calendar.showAcademicForDate(ds, drawSide) }, '이 날의 학사일정 보기') : null,
         Settings.protectedTab('calendar') ? null : dayEvents.length ? h('ul', { class: 'mini-list' }, dayEvents.map((e) => h('li', { style: { '--c': e.color } },
           e.checkable !== false ? h('button', { type: 'button', class: 'ck sm' + (e.done ? ' on' : ''), role: 'checkbox', 'aria-checked': String(!!e.done), 'aria-label': `${e.title} 완료 표시`, title: e.done ? '완료 취소' : '완료로 표시', onclick: () => { Calendar.setDone(e.id, e.date, !e.done); drawSide(); } }) : null,
           h('button', { class: 'home-event-open', type: 'button', onclick: () => Calendar.showEvent(e, drawSide) }, h('span', null, `${e.start}~${e.end}`), h('b', null, e.title)))))
@@ -256,8 +259,9 @@ App.registerView('home', { label: '홈', icon: 'home', render: Home.render });
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   await Store.init();
   await Cloud.init();
+  AgentBridge.init();
   Settings.apply();
   if (!Cloud.configured) Timer.init();
   window.addEventListener('hashchange', App.route);
-  if (Cloud.ready) App.route();
+  if (Cloud.ready && !App.current) App.route();
 })();

@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
-const start = source.indexOf('// 손가락을 대고 움직이는 동안에만');
+const start = source.indexOf('// 안쪽 목록에서 시작한 관성은');
 const end = source.indexOf('// 주요 선택 동작마다', start);
 assert(start >= 0 && end > start);
 
@@ -71,6 +71,24 @@ for (let i = 0; i < 200 && frames.size; i++) {
 assert.equal(page.scrollTop, 10, 'released-finger momentum must not reach the outer page');
 assert.equal(inner.scrollTop, 100, 'momentum should stop at the inner edge');
 assert.equal(frames.size, 0, 'momentum should eventually stop');
+inner.scrollTop = 100;
+page.scrollTop = 10;
+clock += 100;
+handlers.touchstart({ target: inner, touches: [{ clientX: 0, clientY: 100 }] });
+clock += 16;
+handlers.touchmove({ target: inner, touches: [{ clientX: 0, clientY: 50 }], cancelable: true,
+  defaultPrevented: false, preventDefault() {} });
+const pageAtRelease = page.scrollTop;
+clock += 8;
+handlers.touchend({ touches: [] });
+for (let i = 0; i < 200 && frames.size; i++) {
+  clock += 16;
+  const pending = [...frames.values()];
+  frames.clear();
+  pending.forEach((callback) => callback(clock));
+}
+assert(page.scrollTop > pageAtRelease, 'a swipe that starts at the inner edge should keep outer-page momentum');
+assert.equal(inner.scrollTop, 100);
 const pageAfterForward = page.scrollTop;
 handlers.wheel({ target: inner, deltaY: -150, deltaX: 0, deltaMode: 0, ctrlKey: false,
   cancelable: true, defaultPrevented: false, preventDefault() {} });

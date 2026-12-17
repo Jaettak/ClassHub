@@ -373,7 +373,7 @@ const SchoolData = (() => {
       else markerForm(null, location);
       placing = false;
     });
-    const scroller = h('div', { class: 'school-photo-scroll' }, map);
+    const scroller = h('div', { class: 'school-photo-scroll', style: { aspectRatio: `${w} / ${height}` } }, map);
     const applyZoom = (next, clientX, clientY) => {
       const rect = scroller.getBoundingClientRect();
       const offsetX = clientX-rect.left, offsetY = clientY-rect.top;

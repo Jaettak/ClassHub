@@ -1,7 +1,7 @@
 // 성적 관리: 시험별 점수 기록, 추이 그래프, 과목별 평균
 const Grades = (() => {
   const EXAMS = ['중간고사', '기말고사', '수행평가', '모의고사', '기타'];
-  const filters = { grade: '', sem: '', q: '', subject: '', family: '', chart: 'course', chartExam: '', order: 'high', mode: 'school', term: '' };
+  const filters = { grade: '', sem: '', q: '', subject: '', subjects: [], family: '', chart: 'course', chartExam: '', order: 'high', mode: 'school', term: '' };
 
   const load = () => Store.get('grades', []);
   const save = (l) => Store.set('grades', l);
@@ -33,6 +33,7 @@ const Grades = (() => {
     const q = filters.q.trim().toLowerCase();
     return rows.filter((g) => (!filters.grade || String(g.grade) === filters.grade) && (!filters.sem || String(g.semester) === filters.sem)
       && (q || !filters.subject || g.subject === filters.subject)
+      && (!filters.subjects.length || filters.subjects.includes(g.subject))
       && (q || !filters.family || Curriculum2022.familyFor(g.subject) === filters.family)
       && (!q || String(g.subject || '').toLowerCase().includes(q)));
   }
@@ -248,7 +249,7 @@ const Grades = (() => {
       chartExamFilter.hidden = filters.mode === 'mock' || !!focused.length || filters.chart !== 'exam';
       const chartRows = chartRowsFor(focused);
       const summaryRows = chartRowsFor(selectedRows.length ? selectedRows : list);
-      const graphRows = focused.length ? chartRows : combinedTrend(summaryRows);
+      const graphRows = focused.length ? chartRows : filters.subjects.length ? summaryRows : combinedTrend(summaryRows);
       const barRows = focused.length || (filters.mode === 'school' && filters.chart === 'exam') ? summaryRows.slice() : [...new Set(summaryRows.map((g) => g.subject))].map((name) => {
         const rows = summaryRows.filter((g) => g.subject === name);
         return { subject: name, exam: '평균', score: rows.reduce((sum, g) => sum + Number(g.score || 0), 0) / rows.length,
@@ -376,7 +377,7 @@ const Grades = (() => {
           h('summary', null, family, ` · ${names.length}과목`),
           ...names.map((name) => h('details', { class: 'gr-subject-group', open: name === filters.subject },
             h('summary', null, h('i', { class: 'gr-dot', style: { background: colorFor(name) } }), name),
-            h('button', { class: 'btn ghost', type: 'button', onclick: () => { filters.q = ''; search.value = ''; filters.grade = ''; filters.sem = ''; gradeFilter.value = ''; semesterFilter.value = ''; filters.family = family; filters.subject = name; familyFilter.value = family; subjectFilter.value = name; redraw(); } }, '이 과목 그래프 보기'),
+            h('button', { class: 'btn ghost', type: 'button', onclick: () => { filters.q = ''; search.value = ''; filters.grade = ''; filters.sem = ''; gradeFilter.value = ''; semesterFilter.value = ''; filters.family = family; filters.subject = name; filters.subjects = []; multiSubjectButton.textContent = '과목 여러 개 선택'; familyFilter.value = family; subjectFilter.value = name; redraw(); } }, '이 과목 그래프 보기'),
             ...allMode.filter((g) => g.subject === name).sort(recordOrder).map(record),
             ...completionExtras.filter((g) => (g.subject || g.sourceDetails.subject) === name).map((g) => {
               const row = g.sourceDetails;
@@ -407,8 +408,26 @@ const Grades = (() => {
       subjectOptions.classList.toggle('above', innerHeight - rect.bottom < Math.min(300, innerHeight * .45) && rect.top > innerHeight - rect.bottom);
       subjectSummary.textContent = subjectFilter.selectedOptions[0]?.textContent || '모든 과목';
     } }, subjectSummary, subjectFilter, subjectOptions);
+    const multiSubjectButton = h('button', { class: 'btn ghost gr-multi-subject', type: 'button', onclick: () => {
+      const candidates = [...new Set(load().map((g) => g.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+      const picked = new Set(filters.subjects);
+      const query = h('input', { type: 'search', placeholder: '과목 검색', 'aria-label': '여러 과목 검색' });
+      const choices = h('div', { class: 'gr-multi-subject-list' });
+      const drawChoices = () => choices.replaceChildren(...candidates.filter((name) => name.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase()))
+        .map((name) => h('label', { class: 'subject-visibility-row' },
+          h('input', { type: 'checkbox', checked: picked.has(name), onchange: (event) => { if (event.target.checked) picked.add(name); else picked.delete(name); } }), name)));
+      query.addEventListener('input', drawChoices); drawChoices();
+      const dialog = App.modal({ title: '그래프에 표시할 과목', body: [query, choices], footer: [
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { picked.clear(); filters.subjects = []; multiSubjectButton.textContent = '과목 여러 개 선택'; dialog.close(); redraw(); } }, '전체 보기'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => {
+          filters.subjects = [...picked]; filters.subject = ''; filters.family = ''; filters.q = '';
+          subjectFilter.value = ''; familyFilter.value = ''; search.value = '';
+          multiSubjectButton.textContent = filters.subjects.length ? `선택한 과목 ${filters.subjects.length}개` : '과목 여러 개 선택';
+          dialog.close(); redraw();
+        } }, '적용') ] });
+    } }, filters.subjects.length ? `선택한 과목 ${filters.subjects.length}개` : '과목 여러 개 선택');
     const familyFilter = sel('family', [['', '모든 교과군'], ...Curriculum2022.families.map((name) => [name, name])]);
-    subjectFilter.addEventListener('change', () => { if (filters.subject && filters.family && Curriculum2022.familyFor(filters.subject) !== filters.family) { filters.family = ''; familyFilter.value = ''; redraw(); } });
+    subjectFilter.addEventListener('change', () => { filters.subjects = []; multiSubjectButton.textContent = '과목 여러 개 선택'; if (filters.subject && filters.family && Curriculum2022.familyFor(filters.subject) !== filters.family) { filters.family = ''; familyFilter.value = ''; redraw(); } });
     const chartExamFilter = sel('chartExam', [['', '모든 고사'], ...[...new Set(load().filter((g) => category(g) === 'exam').map(examText))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map((name) => [name, name])]);
     chartExamFilter.hidden = filters.chart !== 'exam' || filters.mode === 'mock';
     const chartFilter = h('select', { 'aria-label': '그래프 종류', onchange: (event) => { filters.chart = event.target.value; chartExamFilter.hidden = filters.chart !== 'exam'; redraw(); } },
@@ -421,7 +440,7 @@ const Grades = (() => {
     const search = h('input', { type: 'search', 'aria-label': '과목 검색', placeholder: '과목 이름 검색', value: filters.q, oninput: (e) => {
       filters.q = e.target.value;
       if (filters.q.trim()) {
-        filters.subject = ''; filters.family = ''; filters.grade = ''; filters.sem = '';
+        filters.subject = ''; filters.subjects = []; multiSubjectButton.textContent = '과목 여러 개 선택'; filters.family = ''; filters.grade = ''; filters.sem = '';
         subjectFilter.value = ''; familyFilter.value = ''; gradeFilter.value = ''; semesterFilter.value = '';
         subjectMenu.open = false;
       }
@@ -438,6 +457,7 @@ const Grades = (() => {
         semesterFilter,
         familyFilter,
         subjectMenu,
+        multiSubjectButton,
         chartFilter,
         chartExamFilter,
         sel('order', [['high', '점수 높은순'], ['low', '점수 낮은순'], ['recent', '최신순'], ['oldest', '오래된 순']])),

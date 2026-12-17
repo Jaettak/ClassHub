@@ -219,8 +219,9 @@ const Creative = (() => {
       root.classList.toggle('creative-fullscreen');
       const full = root.classList.contains('creative-fullscreen');
       fullButton.setAttribute('aria-label', full ? '전체보기 닫기' : '캔버스 전체보기');
-      fullButton.textContent = full ? '⤡ 전체보기 닫기' : '⤢ 전체보기';
-    } }, '⤢ 전체보기');
+      fullButton.title = full ? '전체보기 닫기' : '캔버스 전체보기';
+      fullButton.textContent = full ? '⤡' : '⤢';
+    } }, '⤢');
     const colorField = h('label', { class: 'creative-color-label' }, '펜 색', color);
     const sizeField = DrawTools.rangeNumber('펜 굵기', size);
     const eraserSizeField = DrawTools.rangeNumber('지우개 굵기', eraserSize);
@@ -257,8 +258,8 @@ const Creative = (() => {
     compactToolbar.append(
       compactShapeButton,
       penColorButton,
-      small('자·대칭', DrawTools.actionIcon('guides'), () => guides.open('both')),
-      small('캔버스 설정', DrawTools.actionIcon('canvas'), () => DrawTools.canvasSettings(boardWidth, boardHeight, background, resizeBoard)), compactZoomSlot,
+      small('자·대칭', DrawTools.actionIcon('guides'), () => guides.open('both')), compactZoomSlot,
+      small('캔버스 설정', DrawTools.actionIcon('canvas'), () => DrawTools.canvasSettings(boardWidth, boardHeight, background, resizeBoard)),
       small('되돌리기', '↶', () => undo.click()), small('다시 실행', '↷', () => redo.click()),
       small('모두 지우기', DrawTools.actionIcon('trash'), () => clear.click()),
       small('PNG 받기', DrawTools.actionIcon('folder'), () => download.click()));
@@ -371,18 +372,17 @@ const Creative = (() => {
       list.hidden = true; editor.hidden = false; entry.hidden = true; backHandler = returnToEntry;
       const id = page?.id || uid();
       studyEditingId = id;
-      const subject = h('input', { type: 'text', value: page?.subject || '', placeholder: '과목 이름' });
-      const subjectChoice = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(subject.value, (name) => { subject.value = name; }) }, '과목 선택');
+      const subject = App.subjectField('과목', page?.subject || '');
       const unit = h('input', { type: 'text', value: page?.unit || '', placeholder: '단원' });
       const title = h('input', { type: 'text', value: page?.title || '', placeholder: '제목' });
       const body = h('textarea', { rows: 12, placeholder: '필기 내용을 입력하세요', value: page?.body || '' });
       const drawing = h('div');
       let boardEditor;
-      editor.replaceChildren(back, h('div', { class: 'row3' }, App.field('과목', h('div', { class: 'study-subject-controls' }, subjectChoice, subject)), App.field('단원', unit), App.field('제목', title)), App.field('내용', body),
+      editor.replaceChildren(back, h('div', { class: 'row3' }, subject.el, App.field('단원', unit), App.field('제목', title)), App.field('내용', body),
         h('div', { class: 'set-row study-save-row' }, h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-          if (!subject.value.trim() || !title.value.trim()) return App.toast('과목과 제목을 입력해 주세요.');
+          if (!subject.value() || !title.value.trim()) return App.toast('과목과 제목을 입력해 주세요.');
           await boardEditor.save(true);
-          savePages([{ id, subject: subject.value.trim(), unit: unit.value.trim(), title: title.value.trim(), body: body.value, updatedAt: Date.now() }, ...pages().filter((p) => p.id !== id)]);
+          savePages([{ id, subject: subject.value(), unit: unit.value.trim(), title: title.value.trim(), body: body.value, updatedAt: Date.now() }, ...pages().filter((p) => p.id !== id)]);
           draw(); App.toast('필기를 저장했어요.');
         } }, '필기 저장'), page ? h('button', { class: 'btn danger', type: 'button', onclick: () => { studyScreen = 'saved'; savePages(pages().map((p) => p.id === id ? { ...p, deletedAt: Date.now() } : p)); editor.replaceChildren(); editor.hidden = true; list.hidden = false; draw(); } }, '휴지통') : null),
         h('h3', null, '그림 필기'), drawing);

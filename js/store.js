@@ -64,7 +64,7 @@ const Store = (() => {
     set(key, value) { const before = clone(cache[key]); cache[key] = clone(value); write(key, value); if (!account) legacy[key] = clone(value); if (account && listener) listener(key, before, clone(value)); },
     legacyData() { return clone(legacy); },
     hasLegacyData() { return Object.keys(legacy).length > 0; },
-    async useAccount(uid) { account = uid; cache = db ? await readAll('accountKv', uid + ':') : readLS(lsPrefix()); },
+    async useAccount(uid) { account = uid; cache = db ? await readAll('accountKv', uid + ':') : readLS(lsPrefix()); return Object.keys(cache).length > 0; },
     leaveAccount() { account = null; cache = {}; listener = null; },
     accountId() { return account; },
     async clearAccountTextCache() {

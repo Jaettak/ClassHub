@@ -6,7 +6,7 @@ const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const todayStr = () => dateStr(new Date());
 const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const PALETTE = ['#4f8cff', '#35c27a', '#ff9f2e', '#ff6f91', '#a276ff', '#18bfd1', '#f2c230', '#ff7a59'];
-const CLASSHUB_VERSION = 'v2.15.0';
+const CLASSHUB_VERSION = 'v2.16.0';
 
 function colorFor(text) {
   const name = String(text || '').trim();
@@ -197,14 +197,15 @@ const App = (() => {
   // 기존 과목 선택 또는 새 과목 직접 입력. { el, value(), onPick(fn) }
   function subjectField(label, value, opts = {}) {
     const picks = [];
-    const text = h('input', { type: 'text', value: value || '', placeholder: opts.empty || '과목 이름', maxLength: 50, readOnly: !!opts.managedOnly, 'aria-label': label });
-    const notify = () => picks.forEach((fn) => fn(text.value.trim()));
-    text.addEventListener('change', notify);
-    const choose = h('button', { class: 'btn', type: 'button', onclick: () => Subjects.choose(text.value, (name) => { text.value = name; notify(); }) }, '과목 선택');
+    let selected = String(value || '').trim();
+    const display = h('span', null, selected || opts.empty || '과목 선택');
+    const choose = h('button', { class: 'btn subject-choice-trigger', type: 'button', 'aria-label': label,
+      onclick: () => Subjects.choose(selected, (name) => { selected = name.trim(); display.textContent = selected || opts.empty || '과목 선택'; picks.forEach((fn) => fn(selected)); },
+        { allowCustom: !opts.managedOnly, includeSelfStudy: !!opts.includeSelfStudy }) }, display);
     return {
-      el: field(label, h('div', { class: 'subj subject-field-controls' }, choose, text)),
-      value: () => text.value.trim(),
-      setValue: (name) => { text.value = name || ''; notify(); },
+      el: h('div', { class: 'field' }, h('div', { class: 'field-label' }, h('span', null, label), choose)),
+      value: () => selected,
+      setValue: (name) => { selected = String(name || '').trim(); display.textContent = selected || opts.empty || '과목 선택'; picks.forEach((fn) => fn(selected)); },
       onPick: (fn) => picks.push(fn),
     };
   }
@@ -392,7 +393,7 @@ const App = (() => {
   return api;
 })();
 
-// 손가락을 대고 움직이는 동안에만 안쪽 목록의 끝에서 바깥 화면으로 이어 간다.
+// 안쪽 목록에서 시작한 관성은 그 안에 남기고, 이미 끝에서 시작한 스와이프만 바깥으로 이어 간다.
 (() => {
   let gesture = null;
   let momentumFrame = 0;
@@ -447,7 +448,7 @@ const App = (() => {
         event.target.closest('canvas, .tt-scroll, .school-photo-scroll.zoomed, .ch-color-square, .ch-color-hue')) return;
     const inner = scrollable(event.target);
     if (!inner) return;
-    gesture = { inner, x: event.touches[0].clientX, y: event.touches[0].clientY, time: performance.now(), speed: 0, lastMove: 0 };
+    gesture = { inner, x: event.touches[0].clientX, y: event.touches[0].clientY, time: performance.now(), speed: 0, lastMove: 0, edgeDirection: 0 };
   }, { passive: true });
   document.addEventListener('touchmove', (event) => {
     if (event.defaultPrevented || !gesture || event.touches.length !== 1 || !gesture.inner.isConnected ||
@@ -461,6 +462,10 @@ const App = (() => {
     if (Math.abs(dy) < 1 || Math.abs(dy) <= Math.abs(dx)) return;
     if (!event.cancelable) return;
     event.preventDefault();
+    if (!gesture.lastMove) {
+      const atEdge = dy > 0 ? gesture.inner.scrollTop >= gesture.inner.scrollHeight - gesture.inner.clientHeight - 1 : gesture.inner.scrollTop <= 1;
+      gesture.edgeDirection = atEdge ? Math.sign(dy) : 0;
+    } else if (gesture.edgeDirection && Math.sign(dy) !== gesture.edgeDirection) gesture.edgeDirection = 0;
     const speed = Math.max(-6, Math.min(6, dy / elapsed));
     gesture.speed = gesture.lastMove ? gesture.speed * .35 + speed * .65 : speed;
     gesture.lastMove = now;
@@ -468,7 +473,7 @@ const App = (() => {
   }, { passive: false });
   document.addEventListener('touchend', (event) => {
     if (event.touches.length || !gesture) return;
-    const { inner, lastMove } = gesture;
+    const { inner, lastMove, edgeDirection } = gesture;
     let speed = gesture.speed;
     gesture = null;
     if (performance.now() - lastMove > 80 || Math.abs(speed) < .35) return;
@@ -477,7 +482,8 @@ const App = (() => {
       if (!inner.isConnected || document.hidden) { momentumFrame = 0; return; }
       const elapsed = Math.min(34, Math.max(1, now - (previous || now - 16)));
       previous = now;
-      const moved = scrollInnerOnly(inner, speed * elapsed);
+      const moved = edgeDirection && Math.sign(speed) === edgeDirection
+        ? passRemainder(inner, speed * elapsed) : scrollInnerOnly(inner, speed * elapsed);
       speed *= Math.exp(-elapsed / 520);
       momentumFrame = moved && Math.abs(speed) > .06 ? requestAnimationFrame(glide) : 0;
     };
